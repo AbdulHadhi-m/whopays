@@ -166,7 +166,7 @@ export default function SpinWheel() {
 
             <Wheel
               mustStartSpinning={mustSpin}
-              prizeNumber={wheelIndex}
+              prizeNumber={Number.isFinite(wheelIndex) ? wheelIndex : 0}
               data={data}
               onStopSpinning={handleStopSpinning}
               outerBorderColor="#ffffff"

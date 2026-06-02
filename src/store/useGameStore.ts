@@ -8,7 +8,8 @@ export interface SpinRecord {
   type?: "spin" | "dice";
   dice1?: number;
   dice2?: number;
-  diceMode?: string;
+  userEmail?: string;
+  spinnerName?: string;
 }
 
 export interface GroupActivity {
@@ -95,12 +96,13 @@ interface GameState {
   setSpinning: (spinning: boolean) => void;
   setWinner: (winner: string | null, index: number | null, gameType?: "spin" | "dice") => void;
   fetchHistory: () => Promise<void>;
-  triggerSpin: () => Promise<number | null>;
-  triggerDiceRoll: () => Promise<{ selectedIndex: number; winner: string; dice1: number; dice2: number; } | null>;
+  computeStats: () => void;
+  triggerSpin: (spinnerName?: string) => Promise<number | null>;
+  triggerDiceRoll: (spinnerName?: string) => Promise<{ selectedIndex: number; winner: string; dice1: number; dice2: number; } | null>;
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
-  participants: ["Alex 😎", "Jamie 🌟", "Sam 🎉", "Taylor 🔥", "Morgan 💫", "You 👆"],
+  participants: [],
   isSpinning: false,
   winner: null,
   winnerIndex: null,
@@ -152,44 +154,14 @@ export const useGameStore = create<GameState>((set, get) => ({
   setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
 
   // Group Management
-  activeGroupId: "mock-group-1",
+  activeGroupId: "",
   setActiveGroupId: (id) => {
     const group = get().groups.find((g) => g.id === id);
     if (group) {
       set({ activeGroupId: id, participants: group.members });
     }
   },
-  groups: [
-    {
-      id: "mock-group-1",
-      name: "Weekend Squad",
-      emoji: "😎",
-      members: ["Alex 😎", "Jamie 🌟", "Sam 🎉", "Taylor 🔥", "Morgan 💫", "You 👆"],
-      rounds: 12,
-      totalPaid: 340,
-      activity: [
-        { name: "Alex 😎", action: "paid", amount: 85, time: "2m ago" },
-        { name: "Jamie 🌟", action: "escaped", time: "10m ago" },
-        { name: "Sam 🎉", action: "paid", amount: 45, time: "20m ago" },
-        { name: "Taylor 🔥", action: "avoided", time: "1h ago" },
-        { name: "Morgan 💫", action: "escaped", time: "2h ago" },
-        { name: "You 👆", action: "paid", amount: 210, time: "1d ago" },
-      ]
-    },
-    {
-      id: "mock-group-2",
-      name: "Dinner Squad",
-      emoji: "🍲",
-      members: ["Alex 😎", "Jamie 🌟", "Mosey 🧁", "Casey 🦄", "Jordan 🪐", "Taylor 🔥"],
-      rounds: 8,
-      totalPaid: 210,
-      activity: [
-        { name: "Mosey 🧁", action: "paid", amount: 90, time: "3h ago" },
-        { name: "Jordan 🪐", action: "paid", amount: 120, time: "5h ago" },
-        { name: "Alex 😎", action: "escaped", time: "1d ago" }
-      ]
-    }
-  ],
+  groups: [],
   createGroup: (name, members, emoji = "👥") => {
     const newGroup: Group = {
       id: `group-${Date.now()}`,
@@ -221,48 +193,26 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
   },
   joinGroup: (code) => {
-    // Mock successful group join
     const cleanCode = code.trim().toUpperCase();
     if (cleanCode.length === 6) {
-      const state = get();
-      // Join group if found or create a mock joined group
-      const joinedGroup: Group = {
-        id: `group-joined-${Date.now()}`,
-        name: "Dinner Squad 🍲",
-        emoji: "🍲",
-        members: ["Alex 😎", "Jamie 🌟", "Mosey 🧁", "Casey 🦄", "Jordan 🪐", "Taylor 🔥"],
-        rounds: 8,
-        totalPaid: 210,
-        activity: [
-          { name: "Mosey 🧁", action: "paid", amount: 90, time: "3h ago" },
-          { name: "Jordan 🪐", action: "paid", amount: 120, time: "5h ago" },
-          { name: "Alex 😎", action: "escaped", time: "1d ago" }
-        ]
-      };
-      set({
-        groups: [...state.groups, joinedGroup],
-        activeGroupId: joinedGroup.id,
-        participants: joinedGroup.members,
-        currentView: "group",
-      });
-      return true;
+      return false;
     }
     return false;
   },
 
   // Meme Generator
-  memeTopText: "WHEN ALEX SEES THE BILL",
-  memeBottomText: "NOT TODAY BRO!",
+  memeTopText: "",
+  memeBottomText: "",
   setMemeText: (top, bottom) => set({ memeTopText: top, memeBottomText: bottom }),
 
   // Achievements & Levels
-  userXP: 320,
-  userLevel: 7,
+  userXP: 0,
+  userLevel: 1,
   addUserXP: (amount) => {
     set((state) => {
       let nextXP = state.userXP + amount;
       let nextLevel = state.userLevel;
-      const xpNeeded = 700; // Level cap for level 7
+      const xpNeeded = nextLevel * 100;
       if (nextXP >= xpNeeded) {
         nextXP -= xpNeeded;
         nextLevel += 1;
@@ -271,15 +221,82 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
   },
   achievements: [
-    { id: "1", title: "First Blood", desc: "Win your first round", icon: "/icons/First Blood.svg", unlocked: true, progress: "1/1" },
-    { id: "2", title: "Wallet Killer", desc: "Pay 10 times", icon: "/icons/Wallet Killer.svg", unlocked: true, progress: "10/10" },
-    { id: "3", title: "Unlucky King", desc: "Pay 25 times", icon: "/icons/Unlucky King.svg", unlocked: false, progress: "12/25" },
-    { id: "4", title: "Lucky One", desc: "Escape 10 times", icon: "/icons/Lucky One.svg", unlocked: true, progress: "10/10" },
-    { id: "5", title: "Roast Master", desc: "Roast 5 friends", icon: "/icons/Roast Master.svg", unlocked: true, progress: "5/5" },
-    { id: "6", title: "Group Master", desc: "Create 5 groups", icon: "/icons/Group Master.svg", unlocked: false, progress: "3/5" }
+    { id: "1", title: "First Roll", desc: "Play your first game", icon: "/icons/First Blood.png", unlocked: false, progress: "0/1" },
+    { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/icons/Lucky One.png", unlocked: false, progress: "0/5" },
+    { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/icons/Wallet Killer.png", unlocked: false, progress: "0/10" },
+    { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/icons/Lucky One.png", unlocked: false, progress: "0/10" },
+    { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/icons/Roast Master.png", unlocked: false, progress: "0/5" },
+    { id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/icons/Group Master.png", unlocked: false, progress: "0/5" }
   ],
 
-  // Participant Management
+  // Compute stats & achievements from spinHistory (call after fetchHistory)
+  computeStats: () => {
+    set((state) => {
+      const history = state.spinHistory;
+      const totalGames = history.length;
+
+      // Sort by date ascending to compute streaks
+      const sorted = [...history].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+      // Determine user's name from the most recent record with a spinnerName
+      const userName = sorted.find((h) => h.spinnerName)?.spinnerName || "";
+
+      // Count games where the user paid (their name == winner)
+      const userPaidCount = sorted.filter((h) => h.winner === h.spinnerName).length;
+
+      // Compute longest consecutive non-pay streak
+      let currentStreak = 0;
+      let maxStreak = 0;
+      for (const record of sorted) {
+        if (record.winner === record.spinnerName) {
+          currentStreak = 0;
+        } else {
+          currentStreak++;
+          if (currentStreak > maxStreak) maxStreak = currentStreak;
+        }
+      }
+
+      // XP: 50 per game, level up every 100 XP
+      let xp = totalGames * 50;
+      let level = 1;
+      while (true) {
+        const needed = level * 100;
+        if (xp >= needed) { xp -= needed; level++; }
+        else break;
+      }
+
+      // Count unique participants across all games (minus the user)
+      const allParticipants = new Set<string>();
+      for (const record of sorted) {
+        for (const p of record.participants) {
+          if (p !== userName) allParticipants.add(p);
+        }
+      }
+      const uniqueFriends = allParticipants.size;
+
+      const firstGame = totalGames >= 1;
+      const luckyEscape = maxStreak >= 5;
+      const bigSpender = userPaidCount >= 10;
+      const hotStreak = maxStreak >= 10;
+      const socialButterfly = uniqueFriends >= 5;
+
+      const updatedAchievements: Achievement[] = [
+        { id: "1", title: "First Roll", desc: "Play your first game", icon: "/icons/First Blood.png", unlocked: firstGame, progress: `${totalGames >= 1 ? 1 : 0}/1` },
+        { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/icons/Lucky One.png", unlocked: luckyEscape, progress: `${Math.min(maxStreak, 5)}/5` },
+        { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/icons/Wallet Killer.png", unlocked: bigSpender, progress: `${Math.min(userPaidCount, 10)}/10` },
+        { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/icons/Lucky One.png", unlocked: hotStreak, progress: `${Math.min(maxStreak, 10)}/10` },
+        { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/icons/Roast Master.png", unlocked: socialButterfly, progress: `${Math.min(uniqueFriends, 5)}/5` },
+      ];
+      const unlockedCount = updatedAchievements.filter((a) => a.unlocked).length;
+      updatedAchievements.push({ id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/icons/Group Master.png", unlocked: unlockedCount >= 5, progress: `${unlockedCount}/5` });
+      return {
+        userXP: xp,
+        userLevel: level,
+        achievements: updatedAchievements,
+      };
+    });
+  },
+
   addParticipant: (name) => {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -386,13 +403,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (res.ok) {
         const data = await res.json();
         set({ spinHistory: data.history || [] });
+        get().computeStats();
       }
     } catch (err) {
       console.error("Failed to fetch spin history:", err);
     }
   },
 
-  triggerSpin: async () => {
+  triggerSpin: async (spinnerName?: string) => {
     const { participants, isSpinning } = get();
     if (isSpinning || participants.length < 2) return null;
 
@@ -402,7 +420,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const res = await fetch("/api/game/spin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participants, type: "spin" }),
+        body: JSON.stringify({ participants, type: "spin", spinnerName }),
       });
 
       if (!res.ok) {
@@ -420,7 +438,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  triggerDiceRoll: async () => {
+  triggerDiceRoll: async (spinnerName?: string) => {
     const { participants, isSpinning, diceMode } = get();
     if (isSpinning || participants.length < 2) return null;
 
@@ -430,7 +448,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const res = await fetch("/api/game/spin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participants, type: "dice", diceMode }),
+        body: JSON.stringify({ participants, type: "dice", diceMode, spinnerName }),
       });
 
       if (!res.ok) {
@@ -439,46 +457,46 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       const data = await res.json();
       
-      // If diceMode is double, return two winners
+      const selectedIdx = data.selectedIndex;
+      const diceVal1 = data.dice1;
+      const diceVal2 = data.dice2;
+
       if (diceMode === "double") {
-        const idx1 = data.selectedIndex;
-        const idx2 = (data.selectedIndex + 1) % participants.length;
+        const idx2 = (selectedIdx + 1) % participants.length;
         return {
-          selectedIndex: idx1,
-          winner: `${participants[idx1]} & ${participants[idx2]}`,
-          dice1: data.dice1,
-          dice2: data.dice2,
+          selectedIndex: selectedIdx,
+          winner: `${participants[selectedIdx]} & ${participants[idx2]}`,
+          dice1: diceVal1,
+          dice2: diceVal2,
         };
       }
       
-      // If diceMode is lucky escape, select someone who escapes and someone who pays
       if (diceMode === "lucky") {
-        const escIdx = data.selectedIndex;
-        let payIdx = (data.selectedIndex + 1) % participants.length;
-        if (payIdx === escIdx) payIdx = (payIdx + 1) % participants.length;
+        let payIdx = (selectedIdx + 1) % participants.length;
+        if (payIdx === selectedIdx) payIdx = (payIdx + 1) % participants.length;
         return {
           selectedIndex: payIdx,
-          winner: `${participants[payIdx]} (Lucky Escape: ${participants[escIdx]} escaped!)`,
-          dice1: data.dice1,
-          dice2: data.dice2,
+          winner: `${participants[payIdx]} (Lucky Escape: ${participants[selectedIdx]} escaped!)`,
+          dice1: diceVal1,
+          dice2: diceVal2,
         };
       }
       
       if (diceMode === "chaos") {
-        const rollSum = data.dice1 + data.dice2;
+        const rollSum = diceVal1 + diceVal2;
         if (rollSum % 3 === 0) {
           return {
-            selectedIndex: data.selectedIndex,
-            winner: `Everyone Splits! (Except ${participants[data.selectedIndex]})`,
-            dice1: data.dice1,
-            dice2: data.dice2,
+            selectedIndex: selectedIdx,
+            winner: `Everyone Splits! (Except ${participants[selectedIdx]})`,
+            dice1: diceVal1,
+            dice2: diceVal2,
           };
         } else if (rollSum % 2 === 0) {
           return {
-            selectedIndex: data.selectedIndex,
-            winner: `${participants[data.selectedIndex]} Pays Double! 💳`,
-            dice1: data.dice1,
-            dice2: data.dice2,
+            selectedIndex: selectedIdx,
+            winner: `${participants[selectedIdx]} Pays Double! 💳`,
+            dice1: diceVal1,
+            dice2: diceVal2,
           };
         }
       }
@@ -488,7 +506,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       console.error("Error triggering server dice roll:", err);
       const dice1 = Math.floor(Math.random() * 6) + 1;
       const dice2 = Math.floor(Math.random() * 6) + 1;
-      let fallbackIndex = (dice1 + dice2) % participants.length;
+      const fallbackIndex = (dice1 + dice2) % participants.length;
 
       if (diceMode === "double") {
         const idx2 = (fallbackIndex + 1) % participants.length;
@@ -502,7 +520,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       
       if (diceMode === "lucky") {
         const escIdx = fallbackIndex;
-        let payIdx = (fallbackIndex + 1) % participants.length;
+        const payIdx = (fallbackIndex + 1) % participants.length;
         return {
           selectedIndex: payIdx,
           winner: `${participants[payIdx]} (Lucky Escape: ${participants[escIdx]} escaped!)`,

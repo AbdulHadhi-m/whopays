@@ -57,10 +57,10 @@ export default function DashboardCards() {
           whileTap={{ y: 2, scale: 0.98 }}
           onClick={() => {
             soundManager.playTick();
-            setView(card.view as any);
+            setView(card.view);
           }}
           className={`bg-white dark:bg-slate-800 rounded-3xl p-0 overflow-hidden cursor-pointer flex flex-col h-full border-4 border-slate-200 dark:border-slate-700 transition-all ${card.shadow} hover:shadow-[0_12px_0_var(--tw-shadow-color)] active:shadow-[0_0_0_var(--tw-shadow-color)]`}
-          style={{ '--tw-shadow-color': card.shadow.split('_').pop()?.replace(']', '') } as any}
+          style={{ '--tw-shadow-color': card.shadow.split('_').pop()?.replace(']', '') } as React.CSSProperties}
         >
           <div className={`${card.color} border-b-4 ${card.borderColor} p-4 text-white flex items-center justify-center gap-2 font-black text-lg`}>
              <span className="text-2xl drop-shadow-md">{card.icon}</span> <span className="drop-shadow-md tracking-wide">{card.title}</span>

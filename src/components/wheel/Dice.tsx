@@ -28,12 +28,11 @@ function renderFaceDots(val: number) {
 
 // 3D Die Face Component
 interface Die3DProps {
-  value: number;
   rolling: boolean;
   rotation: { x: number; y: number };
 }
 
-function Die3D({ value, rolling, rotation }: Die3DProps) {
+function Die3D({ rolling, rotation }: Die3DProps) {
   return (
     <div className="dice-scene select-none">
       <div
@@ -88,14 +87,11 @@ export default function Dice() {
   const [rot1, setRot1] = useState({ x: 0, y: 0 });
   const [rot2, setRot2] = useState({ x: 0, y: 180 });
 
-  const [resultText, setResultText] = useState<string | null>(null);
-  const animFrameRef = useRef<number | null>(null);
   const tickRef = useRef<number | null>(null);
 
   // Clean up on unmount
   useEffect(() => {
     return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (tickRef.current) clearInterval(tickRef.current);
     };
   }, []);
@@ -104,7 +100,6 @@ export default function Dice() {
     if (rolling || isSpinning || participants.length < 2) return;
 
     setRolling(true);
-    setResultText(null);
 
     // Incremet spins count
     const nextSpin = spinCount + 1;
@@ -154,7 +149,6 @@ export default function Dice() {
       if (tickRef.current) clearInterval(tickRef.current);
 
       soundManager.playReveal();
-      setResultText(`🎲 Total: ${dice1 + dice2} → Winner decided!`);
 
       setTimeout(() => {
         setWinner(winner, selectedIndex);
@@ -197,8 +191,8 @@ export default function Dice() {
 
       {/* 3D Dice display */}
       <div className="flex items-center justify-center gap-8 my-4 py-4 min-h-[140px]">
-        <Die3D value={face1} rolling={rolling} rotation={rot1} />
-        <Die3D value={face2} rolling={rolling} rotation={rot2} />
+        <Die3D rolling={rolling} rotation={rot1} />
+        <Die3D rolling={rolling} rotation={rot2} />
       </div>
 
       {/* Score Sum indicator */}
@@ -222,14 +216,14 @@ export default function Dice() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 self-start">Choose Mode</span>
         <div className="grid grid-cols-4 gap-2">
           {[
-            { id: "classic", label: "Classic", icon: "🎲" },
-            { id: "double", label: "Double", icon: "👥" },
-            { id: "lucky", label: "Lucky", icon: "🍀" },
-            { id: "chaos", label: "Chaos", icon: "😈" },
+            { id: "classic" as const, label: "Classic", icon: "🎲" },
+            { id: "double" as const, label: "Double", icon: "👥" },
+            { id: "lucky" as const, label: "Lucky", icon: "🍀" },
+            { id: "chaos" as const, label: "Chaos", icon: "😈" },
           ].map((mode) => (
             <button
               key={mode.id}
-              onClick={() => { soundManager.playTick(); setDiceMode(mode.id as any); }}
+              onClick={() => { soundManager.playTick(); setDiceMode(mode.id); }}
               disabled={rolling}
               className={`p-3 rounded-2xl flex flex-col items-center justify-center gap-1 border-2 text-xs font-black transition-all ${diceMode === mode.id
                   ? "border-[#6c3bff] bg-[#6c3bff]/10 text-[#6c3bff] dark:border-[#a47cfc] dark:bg-[#a47cfc]/10 dark:text-[#a47cfc]"

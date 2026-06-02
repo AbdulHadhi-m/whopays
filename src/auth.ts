@@ -1,0 +1,171 @@
+import NextAuth from "next-auth"
+import Google from "next-auth/providers/google"
+import Credentials from "next-auth/providers/credentials"
+import { MongoDBAdapter } from "@auth/mongodb-adapter"
+import clientPromise from "@/lib/mongodb"
+import bcrypt from "bcryptjs"
+
+if (!clientPromise) {
+  throw new Error("MONGODB_URI is required for authentication")
+}
+
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
+  adapter: MongoDBAdapter(clientPromise!),
+  session: { strategy: "jwt" },
+  cookies: {
+    sessionToken: {
+      name: process.env.NODE_ENV === "production"
+        ? "__Secure-authjs.session-token"
+        : "authjs.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+  },
+  pages: {
+    signIn: "/signin",
+  },
+  providers: [
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      allowDangerousEmailAccountLinking: true,
+    }),
+    Credentials({
+      id: "credentials",
+      name: "Email & Password",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null
+
+        const email = (credentials.email as string).toLowerCase().trim()
+        const password = credentials.password as string
+
+        const client = await clientPromise
+        if (!client) return null
+
+        const db = client.db()
+        const user = await db.collection("users").findOne({ email, provider: "credentials" })
+
+        if (!user) return null
+        if (!user.emailVerified) return null
+
+        const valid = await bcrypt.compare(password, user.password || "")
+        if (!valid) return null
+
+        return {
+          id: user._id.toString(),
+          email: user.email,
+          name: user.name,
+          image: user.image,
+        }
+      },
+    }),
+    Credentials({
+      id: "email-otp",
+      name: "Email OTP",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        otp: { label: "OTP", type: "text" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.otp) return null
+
+        const email = (credentials.email as string).toLowerCase().trim()
+        const otp = credentials.otp as string
+
+        const client = await clientPromise
+        if (!client) return null
+
+        const db = client.db()
+
+        const tokenDoc = await db
+          .collection("verification_tokens")
+          .findOne({ identifier: email, token: otp })
+
+        if (!tokenDoc) return null
+        if (new Date() > tokenDoc.expires) {
+          await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
+          return null
+        }
+
+        await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
+
+        const users = db.collection("users")
+        let user = await users.findOne({ email })
+
+        if (user) {
+          await users.updateOne(
+            { _id: user._id },
+            { $set: { emailVerified: new Date(), updatedAt: new Date() } }
+          )
+        }
+
+        user = await users.findOne({ email })
+        if (!user) return null
+
+        return {
+          id: user._id.toString(),
+          email: user.email,
+          name: user.name,
+          image: user.image,
+        }
+      },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, user, account }) {
+      if (user) {
+        token.id = user.id
+        token.email = user.email
+        token.name = user.name
+        token.picture = user.image
+      }
+      // Re-fetch latest user data from DB (catches name updates after profile edit)
+      if (token.email && !user) {
+        const client = await clientPromise
+        if (client) {
+          try {
+            const db = client.db()
+            const dbUser = await db.collection("users").findOne({ email: token.email })
+            if (dbUser) {
+              token.id = dbUser._id.toString()
+              token.name = dbUser.name || token.name
+              token.emailVerified = !!dbUser.emailVerified
+            }
+          } catch (e) {
+            console.error("JWT callback DB lookup failed:", e)
+          }
+        }
+      }
+      if (account?.provider === "google") {
+        const client = await clientPromise
+        if (client) {
+          const db = client.db()
+          const dbUser = await db.collection("users").findOne({ email: token.email })
+          if (dbUser) {
+            token.id = dbUser._id.toString()
+            token.emailVerified = !!dbUser.emailVerified
+          }
+        }
+      }
+      return token
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.id as string
+        session.user.email = token.email as string
+        session.user.name = token.name as string
+        session.user.image = token.picture as string | null
+      }
+      return session
+    },
+  },
+})

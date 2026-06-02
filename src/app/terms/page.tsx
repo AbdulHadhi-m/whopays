@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { createMetadata } from "@/lib/seo";
+import JsonLd from "@/components/shared/JsonLd";
+import { breadcrumbSchema } from "@/lib/structured-data";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createMetadata({
   title: "Terms & Conditions – WhoPay",
-  description: "Terms and conditions for using WhoPay – the fun bill-splitting game.",
-};
+  description: "Review the terms and conditions for using WhoPay. Understand the rules, eligibility, and guidelines for our bill-splitting spin wheel and dice games.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[#f5f0ff] dark:bg-[#0a0a1a] text-[var(--foreground)]">
+      <JsonLd data={breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Terms & Conditions", path: "/terms" }])} />
       <div className="max-w-3xl mx-auto px-4 py-10">
         <Link
           href="/"

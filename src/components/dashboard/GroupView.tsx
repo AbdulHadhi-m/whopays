@@ -5,22 +5,9 @@ import { motion } from "framer-motion";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 
-const AVATAR_IMAGES = [
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBA3W5jkBZSjF4GHjkUw8VbfdweO1ahhn5i91hzs8fU50I2YVA-QdCCs9BnvNNObyrJnnIbjpWn5Ehi0WQn8eklhEDn4N4HbeXUM0MP2w_p7nAoQ3kbvarOypeL3-OLuuEiVY2NAYIEYYIa2nL16yceeanFA0GZz1PGA_dhoulA7jagA5zS-QNDdnwTvyVf2MDHhXX5auzU0VzO0miVodsomXXw8UFld3T87mKe-UNVtcLE-hYfdkopjf3b9wOe291jX_7JpXUTmao4",
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuCS0g_flfDWDvmL-VwSSibQDX20wCsvvdeL3mSaL2c9R87d-O5MaJa2IO9rf-8YwFRg2QbcdAN0mgMdE7JLEK4EVdrNHU4d9yODgN0zyF79hGaFwoU-TX2X3aNmL3tl_LpZFRwVhX8uaXuYaWrehLGyTFuXWexv7ix42ZJcEEZMs-IaltDSZdyf-YxIHLhRfFlFqs-O2GjRwPOeJv3X0q9PMVEMFTbQVOLZc3FKXdpzvvzOl9e8W4FyeqHmSn4wl0VRhpvfCppPz2xI",
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuDKV8s45ReFP03rGgMLPfSiA3XlEzhOEp46zeZVaJWLWHsiLyIdhkbRZai5pJo59cUUV2JH3jFSv4DFPFSbQdDCSzrNqhrc1B8QprrHmZn1Lxnu7OCW0LZrKWREeLMP4QVUkqo8yIrsi6Sn_LjzLmpHsHkf3R55c2gCfrprTOaS20Fo03CtFTm4J-HY1czf_cZ1jSuAxOYS3OaDjbT2NXQP-Bo88nGJu8WCd-KFyv2EbzNL9xM0xS6dh9xQpuosCF3Z5pwwOK7z9GA1",
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBY2ceI9BVNTEcsVmkYEdpXilrAcG38NA1H_HADCmEBOTlEoGU_ge7uK5cCAys0d9NxNmSCiWFrKdpWKHL1vJIrX0CUi1B3HBkCWOrL1C61Ans6YVTenGAxtEdFNq-SAuyxEcSPNO2gA4gyBN6caNz6VYKOWPMdwX24xnFXttSaZLIugC65TPWWTEryI5WLLUTnvdcRon30ysXqPzBvv_ZPto9nz5ftgkWYXj-DQ3-whn7b1JZYItN89Q5eZF_RUAoJ7g_A79hiq3HD",
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuAlZ4AXLSAfHRDn3sWDNnkCFaOMhEkj7SZAWu_RujDX5xFgdtJJTEmI8V2voSup8Ilo1GofuwqYTrjID_5y6qQAmt9SL8MAomNyx6z-f4hXMK_jIsLp2DhSY9qBpBqk--BNlIoXCiv6nfI70tPFeZM1Fkc-Me5s4iBvpsw9GVBLA0OI8s8ijvtRZAphznfoai5YR65EXf4_LsbpJR_C0tYwmi6v-Po-NA-NpxVtcGkkRwEv17AimAsxzAfHe10xYHQH0yPN-HXNCZsx",
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuAz1Mrw5brcuK_PqGrdRC5KR2fQxfLRYqnzhBQsdG9AQWxhi8W6LUBW2vPUuyGloKMvJ1gZ1uaLXiX9xS5YaLJIQrPcQD6b2rEOdO-vYXOLfqfuvPPsat_0zJD-S1OJRAuG4pte8X8j2WqYAYiWvEYNQU43EWYPzmFU0L37Q8N77B8hRv9u0ee4FLMJ8SFTaEA9lEFjThs2HDsty3ESqPQcZ12A_HFwPmoWHHjMb8ry2EwDYSCtBEN7DSQiKiTSiySmwdJxGjWcDTdt",
-];
-
-const STATUS_COLORS = [
-  "bg-yellow-400",
-  "bg-yellow-400",
-  "bg-purple-500",
-  "bg-purple-500",
-  "bg-red-500",
-  "bg-green-500",
+const AVATAR_COLORS = [
+  "#ff4081", "#2979ff", "#00c853", "#ff6d00",
+  "#6c3bff", "#00bcd4", "#f44336", "#ffd600",
 ];
 
 const MEMBER_STYLES = `
@@ -41,7 +28,7 @@ export default function GroupView() {
   const [newMemberName, setNewMemberName] = React.useState("");
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [editName, setEditName] = React.useState("");
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0] || null;
   const members = activeGroup?.members ?? [];
 
   const handleAddMember = (e: React.FormEvent) => {
@@ -94,7 +81,7 @@ export default function GroupView() {
           <div className="text-center">
             <button onClick={() => setShowGroups(!showGroups)} className="flex items-center gap-1.5 mx-auto">
               <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {activeGroup?.name || "Dinner Squad"}
+                {activeGroup ? activeGroup.name : "No Groups"}
               </h1>
               <svg className={`w-4 h-4 text-slate-400 transition-transform ${showGroups ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
@@ -178,7 +165,7 @@ export default function GroupView() {
               transition={{ duration: 0.6, ease: "easeOut" }}
               alt="Group page icon"
               className="w-full h-auto max-w-[420px] object-contain drop-shadow-[0_0_30px_rgba(124,58,237,0.2)]"
-              src="/images/grouptpageicon.svg"
+              src="/images/grouptpageicon.png"
             />
           </div>
         </section>
@@ -224,8 +211,7 @@ export default function GroupView() {
             ) : (
               members.map((member, index) => {
                 const isAdmin = index === 0;
-                const avatarSrc = AVATAR_IMAGES[index % AVATAR_IMAGES.length];
-                const statusColor = STATUS_COLORS[index % STATUS_COLORS.length];
+                const avatarColor = AVATAR_COLORS[index % AVATAR_COLORS.length];
                 const isEditing = editingIndex === index;
 
                 return (
@@ -234,8 +220,8 @@ export default function GroupView() {
                     className="member-list-item flex items-center justify-between px-4 py-3 border-b border-slate-50 dark:border-slate-800/50"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-slate-100 dark:border-slate-700 flex-shrink-0">
-                        <img alt={member} className="w-full h-full object-cover" src={avatarSrc} />
+                      <div className="w-10 h-10 rounded-full border-2 border-slate-100 dark:border-slate-700 flex-shrink-0 flex items-center justify-center text-xs font-black text-white" style={{ background: avatarColor }}>
+                        {member.replace(/\p{Emoji}/gu, "").trim()[0]?.toUpperCase() || "?"}
                       </div>
                       {isEditing ? (
                         <input

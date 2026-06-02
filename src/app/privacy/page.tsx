@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { createMetadata } from "@/lib/seo";
+import JsonLd from "@/components/shared/JsonLd";
+import { breadcrumbSchema } from "@/lib/structured-data";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createMetadata({
   title: "Privacy Policy – WhoPay",
-  description: "Privacy policy for WhoPay – how we handle your data.",
-};
+  description: "Read the WhoPay privacy policy. Learn how we collect, store, and protect your data when you use our bill-splitting spin wheel and dice games.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[#f5f0ff] dark:bg-[#0a0a1a] text-[var(--foreground)]">
+      <JsonLd data={breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Privacy Policy", path: "/privacy" }])} />
       <div className="max-w-3xl mx-auto px-4 py-10">
         <Link
           href="/"

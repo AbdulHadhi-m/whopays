@@ -1,42 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useGameStore } from "@/store/useGameStore";
+import { useSession } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Volume2, VolumeX, Plus, X, Users, Dices } from "lucide-react";
-
-const FACE_COLORS = [
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-  { bg: "from-white to-white", border: "border-black/20", dot: "bg-black" },
-];
-
-// Dot positions for each face (1-6) on a 3x3 grid
-const DOT_POSITIONS: Record<number, number[]> = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
-};
-
-function renderFaceDots(val: number) {
-  const dots = DOT_POSITIONS[val] ?? [];
-  return (
-    <div className="grid grid-cols-3 grid-rows-3 gap-0.5 w-8 h-8 absolute top-1.5 left-1.5 opacity-15">
-      {Array.from({ length: 9 }).map((_, i) => (
-        <div key={i} className="flex items-center justify-center">
-          {dots.includes(i) && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 // Helper to render face with participant name
 function renderFaceContent(val: number, name: string) {
@@ -103,10 +73,9 @@ const getFaceRotation = (val: number, spinCount: number) => {
 };
 
 const getInitialFaces = (list: string[]) => {
-  const defaultNames = ["Alex 😎", "Jamie 🌟", "Sam 🎉", "Taylor 🔥", "Morgan 💫", "You 👆"];
   const res: string[] = [];
   for (let i = 0; i < 6; i++) {
-    res.push(list[i] || defaultNames[i] || "WhoPay? 🎲");
+    res.push(list[i] || "WhoPay? 🎲");
   }
   return res;
 };
@@ -118,8 +87,6 @@ export default function DiceView() {
     removeParticipant,
     isSpinning,
     setSpinning,
-    winner,
-    winnerIndex,
     setWinner,
     triggerDiceRoll,
     diceMode,
@@ -131,12 +98,16 @@ export default function DiceView() {
     setActiveGroupId,
   } = useGameStore();
 
+  const { data: session } = useSession();
+
   const [rolling, setRolling] = useState(false);
   const [settling, setSettling] = useState(false);
   const [faceNames, setFaceNames] = useState<string[]>([]);
   const [spinCount, setSpinCount] = useState(1);
   const [slowMo, setSlowMo] = useState(false);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   // Rotation states (X, Y, Z)
   const [rot1, setRot1] = useState({ x: 0, y: 0, z: 0 });
@@ -148,7 +119,7 @@ export default function DiceView() {
 
   // Synchronize face names dynamically as participants are added or removed
   useEffect(() => {
-    setFaceNames(getInitialFaces(participants));
+    queueMicrotask(() => setFaceNames(getInitialFaces(participants)));
   }, [participants]);
 
   // Clean up on unmount
@@ -184,7 +155,6 @@ export default function DiceView() {
     if (rolling || isSpinning || participants.length < 2) return;
 
     const sp = slowMo ? 2.5 : 1;
-    const spSuffix = slowMo ? "s" : "";
 
     setRolling(true);
     setSettling(false);
@@ -202,7 +172,7 @@ export default function DiceView() {
       z: nextSpin * 1440 + Math.floor(Math.random() * 360) + 90,
     });
 
-    const result = await triggerDiceRoll();
+    const result = await triggerDiceRoll(session?.user?.name || undefined);
     if (!result) {
       setRolling(false);
       setSettling(false);
@@ -258,7 +228,7 @@ export default function DiceView() {
     }, rollDuration + 60);
   };
 
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || { name: "Weekend Squad", members: participants };
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || { name: "No Group", emoji: "👥", members: participants };
   const disabled = rolling || isSpinning || participants.length < 2;
 
   return (
@@ -445,36 +415,60 @@ export default function DiceView() {
 
       <main className="flex-1 w-full max-w-md mx-auto px-5 pt-2 flex flex-col items-center gap-5">
         {/* Active group selector dropdown */}
-        <div className="relative">
-          <motion.div
-            whileHover={{ scale: 1.03 }}
-            onClick={() => setShowGroupPicker(!showGroupPicker)}
-            className="px-4 py-2 rounded-full bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-[0_4px_12px_rgba(124,58,237,0.04)] select-none"
+        <div className="relative z-10">
+          <div
+            ref={triggerRef}
+            onClick={() => {
+              if (groups.length === 0) return;
+              if (!showGroupPicker && triggerRef.current) {
+                const rect = triggerRef.current.getBoundingClientRect();
+                setDropdownStyle({
+                  position: "fixed",
+                  left: Math.max(8, Math.min(rect.left + rect.width / 2 - 144, window.innerWidth - 296)),
+                  top: rect.bottom + 8,
+                });
+              }
+              setShowGroupPicker(!showGroupPicker);
+            }}
+            className="px-4 py-2 rounded-full bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer select-none hover:scale-[1.03] active:scale-[0.97] transition-all"
           >
             <span>👥 {activeGroup.name}</span>
             <span className="text-[9px] text-black/50 dark:text-white/50 flex items-center gap-1">({participants.length}) <svg className={`w-4 h-4 transition-transform duration-300 ease-in-out ${showGroupPicker ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/></svg></span>
-          </motion.div>
-          {showGroupPicker && (
-            <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-64 bg-white dark:bg-[#12122a] rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden shadow-xl z-50">
-              {groups.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => { soundManager.playTick(); setActiveGroupId(g.id); setShowGroupPicker(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
-                    g.id === activeGroupId ? "bg-blue-50 dark:bg-blue-900/20" : ""
-                  }`}
-                >
-                  <span className="text-lg">{g.emoji}</span>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{g.name}</span>
-                    <span className="text-[10px] text-slate-400">{g.members.length} members</span>
-                  </div>
-                  {g.id === activeGroupId && (
-                    <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                  )}
-                </button>
-              ))}
-            </div>
+          </div>
+          {showGroupPicker && groups.length > 0 && typeof document !== "undefined" && createPortal(
+            <div className="fixed inset-0 z-[100]" onClick={() => setShowGroupPicker(false)}>
+              <div
+                style={dropdownStyle}
+                className="w-72 bg-white dark:bg-[#12122a] rounded-2xl border-2 border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Switch Group</span>
+                  <button onClick={() => setShowGroupPicker(false)} className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeWidth="3"/></svg>
+                  </button>
+                </div>
+                {groups.map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => { soundManager.playTick(); setActiveGroupId(g.id); setShowGroupPicker(false); }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                      g.id === activeGroupId ? "bg-blue-50 dark:bg-blue-900/20" : ""
+                    }`}
+                  >
+                    <span className="text-lg">{g.emoji}</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{g.name}</span>
+                      <span className="text-[10px] text-slate-400">{g.members.length} members</span>
+                    </div>
+                    {g.id === activeGroupId && (
+                      <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>,
+            document.body
           )}
         </div>
 
@@ -564,9 +558,9 @@ export default function DiceView() {
                 onChange={(e) => setNewPlayerName(e.target.value)}
                 placeholder="Add friend to squad..."
                 maxLength={15}
-                className="w-full pl-10 pr-4 py-3.5 rounded-[1.2rem] border-4 border-slate-100 dark:border-slate-800 bg-white dark:bg-[#12122a] text-xs font-black text-slate-800 dark:text-white outline-none focus:border-purple-600 dark:focus:border-[#a589ff] transition-all"
+                className="w-full pl-10 pr-4 py-3.5 rounded-[1.2rem] border-4 border-blue-200 dark:border-blue-800 bg-white dark:bg-[#12122a] text-xs font-black text-slate-800 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400 transition-all"
               />
-              <Users size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Users size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-400" />
             </div>
             <button
               type="submit"

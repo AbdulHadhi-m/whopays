@@ -1,10 +1,17 @@
-import { Home, Users, PlusCircle, History, Menu, X, Dices, Trophy, Settings, User, Medal, Wand2, Ghost, Moon, Sun } from "lucide-react";
+"use client";
+/* eslint-disable @next/next/no-img-element */
+
+import { Home, Users, PlusCircle, History, Menu, X, Dices, Trophy, Settings, User, Medal, Moon, Sun, LogIn, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 export default function MobileNav() {
   const { currentView, setView, theme, toggleTheme, menuOpen, setMenuOpen } = useGameStore();
+  const { data: session, status } = useSession();
+  const router = useRouter();
 
   const tabs = [
     { icon: <Home size={24} strokeWidth={2.5} />, label: "Home", view: "home" },
@@ -19,12 +26,10 @@ export default function MobileNav() {
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Spin Wheel", view: "spin" },
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Roll Dice", view: "dice" },
     { icon: <Users size={22} strokeWidth={2.5} />, label: "Group", view: "group" },
-    { icon: <Ghost size={22} strokeWidth={2.5} />, label: "Troll Corner", view: "troll" },
     { icon: <Trophy size={22} strokeWidth={2.5} />, label: "Leaderboard", view: "leaderboard" },
     { icon: <History size={22} strokeWidth={2.5} />, label: "History", view: "history" },
     { icon: <User size={22} strokeWidth={2.5} />, label: "Profile", view: "profile" },
     { icon: <Medal size={22} strokeWidth={2.5} />, label: "Achievements", view: "achievements" },
-    { icon: <Wand2 size={22} strokeWidth={2.5} />, label: "Meme Generator", view: "meme-generator" },
     { icon: <Settings size={22} strokeWidth={2.5} />, label: "Settings", view: "settings" },
   ];
 
@@ -46,7 +51,7 @@ export default function MobileNav() {
                 key={idx}
                 whileHover={{ scale: 1.1, y: -5 }}
                 whileTap={{ scale: 0.9, y: 0 }}
-                onClick={() => setView(tab.view as any)}
+                onClick={() => setView(tab.view)}
                 className="relative -top-6 flex flex-col items-center justify-center w-[72px] h-[72px] rounded-full bg-gradient-to-b from-payspin-blue to-payspin-blue-dark text-white shadow-[0_8px_0_#1e3a8a] border-4 border-white dark:border-slate-800 active:shadow-none active:translate-y-[8px] transition-all"
               >
                 {tab.icon}
@@ -61,7 +66,7 @@ export default function MobileNav() {
                 if (tab.isMenu) {
                   setMenuOpen(true);
                 } else {
-                  setView(tab.view as any);
+                  setView(tab.view);
                 }
               }}
               className="flex flex-col items-center justify-center flex-1 py-1"
@@ -101,7 +106,7 @@ export default function MobileNav() {
             >
               <div className="flex items-center gap-3 mb-8 mt-4 pl-2">
                 <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-[0_6px_0_#1d4ed8] border-2 border-payspin-blue rotate-[-5deg] overflow-hidden p-1">
-                  <img src="/logos/whopayLogo.svg" alt="WhoPay" className="w-full h-full object-contain" />
+                  <img src="/logos/whopayLogo.png" alt="WhoPay" className="w-full h-full object-contain" />
                 </div>
                 <h1 className="text-[28px] font-black tracking-tighter drop-shadow-md text-white">WhoPay</h1>
                 <button 
@@ -120,13 +125,13 @@ export default function MobileNav() {
                       key={link.label}
                       onClick={() => {
                         soundManager.playTick();
-                        setView(link.view as any);
+                        setView(link.view);
                         setMenuOpen(false);
                       }}
                       className={`w-full flex items-center gap-4 px-4 py-3 rounded-[1.2rem] font-black text-sm transition-all border-4 ${
                         isActive
-                          ? "bg-payspin-yellow text-payspin-text border-[#d97706] shadow-[0_4px_0_#d97706] translate-y-[-2px]"
-                          : "bg-transparent text-payspin-blue-100 border-transparent hover:bg-white/10 hover:border-white/20"
+                          ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white border-indigo-800 shadow-[0_4px_0_#3730a3] translate-y-[-2px]"
+                          : "bg-transparent text-white/70 border-transparent hover:bg-white/10 hover:border-white/20"
                       } active:shadow-none active:translate-y-[2px]`}
                     >
                       {link.icon}
@@ -136,7 +141,52 @@ export default function MobileNav() {
                 })}
               </nav>
 
-              <div className="mt-4 bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-600 p-4 rounded-[2rem] border-4 border-indigo-800 shadow-[0_6px_0_#3730a3] relative overflow-hidden flex flex-col items-center text-center">
+              {/* Auth Section */}
+              <div className="mb-3 px-2">
+                {status === "loading" ? (
+                  <div className="h-10 rounded-xl bg-white/10 animate-pulse" />
+                ) : status === "authenticated" ? (
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/10">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {session?.user?.image ? (
+                        <img src={session.user.image} alt="" className="w-8 h-8 rounded-full object-cover" />
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
+                          {(session?.user?.name || session?.user?.email || "U")[0].toUpperCase()}
+                        </div>
+                      )}
+                      <span className="text-sm font-semibold truncate text-white">
+                        {session?.user?.name || session?.user?.email?.split("@")[0] || "User"}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => { router.push("/signout"); setMenuOpen(false); }}
+                      className="p-1.5 rounded-lg hover:bg-red-500/20 text-white/60 hover:text-red-400 transition-colors"
+                      title="Sign out"
+                    >
+                      <LogOut size={16} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <button
+                      onClick={() => { router.push("/signin"); setMenuOpen(false); }}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-sm transition-all border-2 border-white/30"
+                    >
+                      <LogIn size={16} />
+                      Sign In
+                    </button>
+                    <button
+                      onClick={() => { router.push("/register"); setMenuOpen(false); }}
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border-2 border-white/20 text-white/80 hover:text-white font-bold text-sm hover:bg-white/10 transition-all"
+                    >
+                      Register
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-gradient-to-br from-blue-500 via-payspin-blue to-payspin-blue-dark p-4 rounded-[2rem] border-4 border-blue-800 shadow-[0_6px_0_#1e3a8a] relative overflow-hidden flex flex-col items-center text-center">
                 <div className="absolute -top-6 -right-6 w-20 h-20 bg-white/20 rounded-full blur-2xl"></div>
                 <button
                   onClick={() => {

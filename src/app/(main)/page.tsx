@@ -1,14 +1,17 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useGameStore } from "@/store/useGameStore";
+import { useSession } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
 import SpinWheel from "@/components/wheel/SpinWheel";
 import DiceView from "@/components/dashboard/DiceView";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Volume2, VolumeX, Plus, Users, ArrowLeft, Settings, 
-  Trophy, History,   User, Heart, Share2, Info, LogOut, Check, ChevronRight, Pencil, UserPlus, RefreshCw, AlertTriangle, Sparkles, Trash2
+  Plus, Users, ArrowLeft, Settings,
+  Trophy, History, Share2, LogOut, ChevronRight, Pencil, UserPlus, RefreshCw, AlertTriangle, Volume2, VolumeX, Dices, X
 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import MobileNav from "@/components/layout/MobileNav";
@@ -29,53 +32,38 @@ export default function WhoPayAppRouter() {
     participants,
     addParticipant,
     removeParticipant,
-    clearParticipants,
+    editParticipant,
     isSpinning,
     triggerSpin,
     winner,
-    setWinner,
     currentView,
     setView,
-    theme,
-    toggleTheme,
-    diceMode,
     groups,
     activeGroupId,
     setActiveGroupId,
     createGroup,
     joinGroup,
-    memeTopText,
-    memeBottomText,
-    setMemeText,
     achievements,
-    userXP,
-    userLevel,
-    soundEnabled,
-    setSoundEnabled,
     vibrationEnabled,
-    setVibrationEnabled,
-    notificationsEnabled,
-    setNotificationsEnabled,
     spinHistory,
     fetchHistory,
+    soundEnabled,
+    setSoundEnabled,
   } = useGameStore();
 
-  const [newPlayerName, setNewPlayerName] = useState("");
+  const [newPlayerName, setNewPlayerName] = useState("SnackBoss");
   const [inviteCodeInput, setInviteCodeInput] = useState(["", "", "", "", "", ""]);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupMembers, setNewGroupMembers] = useState<string[]>([]);
   const [vibeSelected, setVibeSelected] = useState("🎉");
-  const [tempMemeTop, setTempMemeTop] = useState(memeTopText);
-  const [tempMemeBottom, setTempMemeBottom] = useState(memeBottomText);
-  const [trollTab, setTrollTab] = useState<"roasts" | "memes" | "challenges">("roasts");
-  const [roastsList, setRoastsList] = useState([
-    { name: "Alex 😎", roast: "Wallet crying again? Bro is the official ATM! 😂", likes: 24 },
-    { name: "Sam 🎉", roast: "Professional bill dodger. Run fast when the bill comes! 🏃‍♂️💨", likes: 18 },
-    { name: "Jamie 🌟", roast: "Card declined? Better start washing the dishes! 🍽️🧼", likes: 42 },
-  ]);
-  const [newRoastText, setNewRoastText] = useState("");
+  const { data: session, update } = useSession();
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const editRef = useRef<HTMLInputElement>(null);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -111,10 +99,10 @@ export default function WhoPayAppRouter() {
   const handleSpinClick = async () => {
     if (participants.length < 2 || isSpinning) return;
     soundManager.playTick();
-    await triggerSpin();
+    await triggerSpin(session?.user?.name || undefined);
   };
 
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || { id: "", name: "No Group", emoji: "👥", members: participants };
 
   // Render back button header
   const renderHeader = (title: string, backToView: string = "home") => (
@@ -146,59 +134,6 @@ export default function WhoPayAppRouter() {
       </motion.button>
     </div>
   );
-
-  // BOTTOM NAVIGATION BAR
-  const renderBottomNav = () => {
-    const tabs = [
-      { icon: "🏠", label: "Home", view: "home" },
-      { icon: "👥", label: "Groups", view: "group" },
-      { icon: <Plus size={20} />, label: "Add", view: "create-group" },
-      { icon: "🕐", label: "History", view: "history" },
-      { icon: "👤", label: "Profile", view: "profile" },
-    ];
-
-    const currentTab = ["home", "spin", "dice", "result", "dice-modes"].includes(currentView)
-      ? "home"
-      : ["group", "join-group"].includes(currentView)
-      ? "group"
-      : currentView;
-
-    return (
-      <div className="absolute bottom-0 left-0 right-0 h-16 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-t border-[#7c3aed]/20 flex items-center justify-around z-30 select-none">
-        {tabs.map((tab, idx) => {
-          const isActive = currentTab === tab.view || (tab.view === "create-group" && currentView === "create-group");
-          return (
-            <button
-              key={idx}
-              onClick={() => {
-                soundManager.playTick();
-                setView(tab.view);
-              }}
-              className="flex flex-col items-center justify-center flex-1 py-1 relative"
-            >
-              {isActive && (
-                <motion.div
-                  layoutId="navActive"
-                  className="absolute -top-0.5 w-8 h-0.5 rounded-full bg-gradient-to-r from-[#7c3aed] to-[#ec4899] shadow-[0_0_8px_rgba(124,58,237,0.5)]"
-                />
-              )}
-              <span className={`transition-all ${isActive ? "scale-115 text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}>
-                <span className="text-xl">{tab.icon}</span>
-              </span>
-              <span
-                className="text-[9px] font-black mt-0.5 transition-colors"
-                style={{
-                  color: isActive ? "#7c3aed" : "var(--text-muted)",
-                }}
-              >
-                {tab.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  };
 
   // VIEWS IMPLEMENTATION
 
@@ -248,7 +183,7 @@ export default function WhoPayAppRouter() {
           }}
           className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#ec4899] text-white font-black text-base shadow-[0_0_30px_rgba(124,58,237,0.4)] hover:shadow-[0_0_50px_rgba(124,58,237,0.6)] transition-all cursor-pointer"
         >
-          Let's Get Started
+          {"Let's Get Started"}
         </motion.button>
         <motion.button
           whileHover={{ scale: 1.02 }}
@@ -275,177 +210,243 @@ export default function WhoPayAppRouter() {
 
   // 3. Spin Wheel Screen
   const renderSpinView = () => (
-    <div className="flex-1 flex flex-col bg-[#eff6ff] dark:bg-[#0a0a1a] h-full pb-16 lg:pb-0">
-      <div className="flex items-center justify-between px-4 py-3 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#3b82f6]/20 sticky top-0 z-20">
-        <motion.button
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => {
-            soundManager.playTick();
-            setView("home");
-          }}
-          className="w-9 h-9 rounded-xl bg-white/60 dark:bg-[#1a1a3e]/60 backdrop-blur border border-[#3b82f6]/20 flex items-center justify-center shadow-[0_0_12px_rgba(59,130,246,0.15)]"
-          style={{ color: "var(--foreground)" }}
+    <div className="flex-1 flex flex-col bg-[#faf8ff] dark:bg-[#0a0a1a] text-gray-900 dark:text-white font-sans h-full relative transition-colors duration-300 pb-16 overflow-y-auto">
+      {/* BEGIN: Header */}
+      <header className="w-full flex items-center justify-between px-6 py-4 z-10">
+        <button
+          onClick={() => { soundManager.playTick(); setView("home"); }}
+          aria-label="Go back"
+          className="w-10 h-10 rounded-[1rem] flex items-center justify-center bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 shadow-sm text-slate-600 dark:text-white hover:scale-[1.03] active:scale-[0.97] transition-all"
         >
-          <ArrowLeft size={16} />
-        </motion.button>
-        <h1 className="text-sm md:text-xl font-black uppercase tracking-wider text-[#1D2433] dark:text-white leading-none truncate">Spin the Wheel</h1>
-        <motion.button
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => {
-            soundManager.playTick();
-            setView("settings");
-          }}
-          className="w-9 h-9 rounded-xl bg-white/60 dark:bg-[#1a1a3e]/60 backdrop-blur border border-[#3b82f6]/20 flex items-center justify-center shadow-[0_0_12px_rgba(59,130,246,0.15)]"
-          style={{ color: "var(--foreground)" }}
+          <ArrowLeft size={18} strokeWidth={3} />
+        </button>
+        <div className="text-center flex-1 mx-1">
+          <h1 className="text-sm md:text-xl font-black uppercase tracking-wider text-[#1D2433] dark:text-white leading-none truncate">
+            Spin the Wheel
+          </h1>
+        </div>
+        <button
+          onClick={() => { soundManager.playTick(); setSoundEnabled(!soundEnabled); }}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-[1rem] border-4 border-slate-100 dark:border-slate-800 bg-white dark:bg-[#12122a] shadow-sm font-black text-[10px] text-slate-700 dark:text-white uppercase tracking-wider hover:scale-[1.03] active:scale-[0.97] transition-all"
         >
-          <Settings size={16} />
-        </motion.button>
-      </div>
-      <div className="flex-1 p-4 flex flex-col gap-4 overflow-y-auto min-h-0">
-        {/* Active group header */}
-        <div className="relative self-center">
-          <motion.div
-            whileHover={{ scale: 1.05 }}
-            onClick={() => setShowGroupPicker(!showGroupPicker)}
-            className="px-4 py-2 rounded-full bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#3b82f6]/20 text-xs font-black flex items-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(59,130,246,0.1)] hover:shadow-[0_0_24px_rgba(59,130,246,0.2)] transition-all"
+          {soundEnabled ? (
+            <Volume2 size={13} className="text-black dark:text-white" />
+          ) : (
+            <VolumeX size={13} className="text-slate-400" />
+          )}
+          <span>{soundEnabled ? "Sound" : "Muted"}</span>
+        </button>
+      </header>
+      {/* END: Header */}
+
+      <main className="flex-1 w-full max-w-md mx-auto px-5 pt-2 flex flex-col items-center gap-5">
+        {/* Active group selector */}
+        <div className="relative z-10">
+          <div
+            ref={triggerRef}
+            onClick={() => {
+              if (groups.length === 0) return;
+              if (!showGroupPicker && triggerRef.current) {
+                const rect = triggerRef.current.getBoundingClientRect();
+                setDropdownStyle({
+                  position: "fixed",
+                  left: Math.max(8, Math.min(rect.left + rect.width / 2 - 144, window.innerWidth - 296)),
+                  top: rect.bottom + 8,
+                });
+              }
+              setShowGroupPicker(!showGroupPicker);
+            }}
+            className="px-4 py-2 rounded-full bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer select-none hover:scale-[1.03] active:scale-[0.97] transition-all"
           >
             <span>👥 {activeGroup.name}</span>
-            <span className="text-[10px] text-[#3b82f6] flex items-center gap-1">({participants.length}) <svg className={`w-4 h-4 transition-transform duration-300 ease-in-out ${showGroupPicker ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/></svg></span>
-          </motion.div>
-          {showGroupPicker && (
-            <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-64 bg-white dark:bg-[#12122a] rounded-2xl border border-[#3b82f6]/20 overflow-hidden shadow-xl z-50">
-              {groups.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => { setActiveGroupId(g.id); setShowGroupPicker(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#3b82f6]/5 ${
-                    g.id === activeGroupId ? "bg-[#3b82f6]/10" : ""
-                  }`}
-                >
-                  <span className="text-lg">{g.emoji}</span>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-bold text-[var(--foreground)] truncate block">{g.name}</span>
-                    <span className="text-[10px] text-[#3b82f6]/50">{g.members.length} members</span>
-                  </div>
-                  {g.id === activeGroupId && (
-                    <svg className="w-4 h-4 text-[#3b82f6] flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                  )}
-                </button>
-              ))}
-            </div>
+            <span className="text-[9px] text-black/50 dark:text-white/50 flex items-center gap-1">({participants.length}) <svg className={`w-4 h-4 transition-transform duration-300 ease-in-out ${showGroupPicker ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/></svg></span>
+          </div>
+          {showGroupPicker && groups.length > 0 && typeof document !== "undefined" && createPortal(
+            <div className="fixed inset-0 z-[100]" onClick={() => setShowGroupPicker(false)}>
+              <div
+                style={dropdownStyle}
+                className="w-72 bg-white dark:bg-[#12122a] rounded-2xl border-2 border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Switch Group</span>
+                  <button onClick={() => setShowGroupPicker(false)} className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeWidth="3"/></svg>
+                  </button>
+                </div>
+                {groups.map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => { soundManager.playTick(); setActiveGroupId(g.id); setShowGroupPicker(false); }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                      g.id === activeGroupId ? "bg-blue-50 dark:bg-blue-900/20" : ""
+                    }`}
+                  >
+                    <span className="text-lg">{g.emoji}</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{g.name}</span>
+                      <span className="text-[10px] text-slate-400">{g.members.length} members</span>
+                    </div>
+                    {g.id === activeGroupId && (
+                      <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>,
+            document.body
           )}
         </div>
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="w-full p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#3b82f6]/20 shadow-[0_0_16px_rgba(59,130,246,0.1)]"
-        >
-          <form onSubmit={handleAddPlayer} className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm">👤</span>
+
+        {/* BEGIN: Wheel Display Area */}
+        <div className="w-full flex flex-col items-center relative">
+          <div className="relative w-full min-h-[320px] flex items-center justify-center py-6 overflow-visible">
+            <div className="w-full flex items-center justify-center">
+              <SpinWheel />
+            </div>
+          </div>
+
+          {/* Spin Button */}
+          <motion.button
+            whileHover={isSpinning || participants.length < 2 ? {} : { scale: 1.01, translateY: -1 }}
+            whileTap={isSpinning || participants.length < 2 ? {} : { scale: 0.99, translateY: 1 }}
+            onClick={handleSpinClick}
+            disabled={isSpinning || participants.length < 2}
+            className="w-full py-4 rounded-[1.2rem] font-black uppercase tracking-wider text-sm flex items-center justify-center gap-2.5 transition-all select-none border-4"
+            style={
+              isSpinning || participants.length < 2
+                ? {
+                    background: "var(--accent-light)",
+                    color: "var(--text-muted)",
+                    borderColor: "transparent",
+                    cursor: "not-allowed",
+                    boxShadow: "none"
+                  }
+                : {
+                    background: "#3b82f6",
+                    borderColor: "#2563eb",
+                    color: "#ffffff",
+                    boxShadow: "0 6px 0 #2563eb"
+                  }
+            }
+          >
+            {isSpinning ? (
+              <span className="flex items-center gap-2.5">
+                <span className="w-5 h-5 border-2.5 border-t-transparent border-white rounded-full animate-spin" />
+                Spinning...
+              </span>
+            ) : (
+              <>
+                <Dices size={20} className="animate-bounce" />
+                Spin the Wheel
+              </>
+            )}
+          </motion.button>
+        </div>
+        {/* END: Wheel Display Area */}
+
+        {/* BEGIN: Name Addition / Squad Members */}
+        <div className="w-full flex flex-col gap-3.5 z-10">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <Users size={14} />
+              <span>Squad Members ({participants.length})</span>
+            </h3>
+          </div>
+
+          <form onSubmit={handleAddPlayer} className="w-full flex gap-2">
+            <div className="flex-1 relative">
               <input
+                type="text"
                 value={newPlayerName}
                 onChange={(e) => setNewPlayerName(e.target.value)}
-                placeholder="Add player name..."
+                placeholder="Add friend to squad..."
                 maxLength={15}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white/80 dark:bg-[#1a1a3e]/80 border border-[#3b82f6]/20 text-xs font-semibold text-[var(--foreground)] placeholder:text-[#3b82f6]/30 focus:outline-none focus:border-[#3b82f6]/50 focus:ring-2 focus:ring-[#3b82f6]/10 transition-all"
+                className="w-full pl-10 pr-4 py-3.5 rounded-[1.2rem] border-4 border-blue-200 dark:border-blue-800 bg-white dark:bg-[#12122a] text-xs font-black text-slate-800 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400 transition-all"
               />
+              <Users size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-400" />
             </div>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
               type="submit"
-              disabled={!newPlayerName.trim()}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#3b82f6] to-[#60a5fa] text-white font-black text-xs shadow-lg shadow-[#3b82f6]/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              className="px-5 py-3.5 rounded-[1.2rem] bg-[#3b82f6] text-white text-xs font-black uppercase tracking-wider border-4 border-[#2563eb] shadow-[0_4px_0_#2563eb] active:translate-y-[2px] active:shadow-none hover:-translate-y-[1px] transition-all select-none flex items-center gap-1.5"
             >
-              <Plus size={18} />
-            </motion.button>
-            {participants.length > 0 && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                type="button"
-                onClick={() => { soundManager.playTick(); clearParticipants(); triggerToast("Cleared all players!"); }}
-                className="px-3 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-400 font-black text-xs border border-red-200 dark:border-red-500/20 hover:bg-red-100 dark:hover:bg-red-500/20 transition-all"
-              >
-                <Trash2 size={16} />
-              </motion.button>
-            )}
+              <Plus size={14} /> Add
+            </button>
           </form>
 
-          {/* Participant Chips */}
-          {participants.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-3">
-              {participants.map((name, idx) => (
-                <motion.span
-                  key={`${name}-${idx}`}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10px] font-bold text-white shadow-sm"
-                  style={{
-                    background: `linear-gradient(135deg, ${AVATAR_COLORS[idx % AVATAR_COLORS.length]}, ${AVATAR_COLORS[(idx + 1) % AVATAR_COLORS.length]})`,
-                  }}
-                >
-                  <span className="max-w-[80px] truncate">{name}</span>
-                  <button
-                    onClick={() => { soundManager.playTick(); removeParticipant(idx); }}
-                    className="w-3.5 h-3.5 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/40 transition-colors"
+          {participants.length === 0 ? (
+            <div className="p-6 rounded-2xl border-4 border-dashed border-slate-100 dark:border-slate-800 bg-white/30 dark:bg-white/5 flex flex-col items-center justify-center text-center">
+              <p className="text-xs font-black text-slate-400 uppercase tracking-wider mb-0.5">Your squad is empty!</p>
+              <p className="text-[9px] font-black uppercase text-slate-400/60 tracking-wider">Add names above to spin.</p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2 justify-center max-h-36 overflow-y-auto p-2 bg-white/40 dark:bg-white/5 border-4 border-slate-100 dark:border-slate-800 rounded-[1.8rem]">
+              {participants.map((player, idx) => (
+                editingIndex === idx ? (
+                  <div key={idx} className="flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-white dark:bg-[#12122a] border-2 border-blue-400 dark:border-blue-500 shadow-sm">
+                    <input
+                      ref={editRef}
+                      type="text"
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          if (editValue.trim()) editParticipant(idx, editValue);
+                          setEditingIndex(null);
+                        }
+                        if (e.key === "Escape") setEditingIndex(null);
+                      }}
+                      className="w-20 text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 bg-transparent outline-none border-none p-0"
+                      autoFocus
+                    />
+                    <button type="button" onClick={() => { if (editValue.trim()) editParticipant(idx, editValue); setEditingIndex(null); }}
+                      className="w-5 h-5 rounded-full flex items-center justify-center bg-blue-100 dark:bg-blue-500/20 text-blue-500 hover:bg-blue-200 dark:hover:bg-blue-500/30 transition-colors"
+                    >
+                      <span className="text-[9px]">✓</span>
+                    </button>
+                    <button type="button" onClick={() => setEditingIndex(null)}
+                      className="w-5 h-5 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500 transition-colors"
+                    >
+                      <X size={10} strokeWidth={3} />
+                    </button>
+                  </div>
+                ) : (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="flex items-center gap-1 pl-3 pr-1.5 py-1.5 rounded-full bg-white dark:bg-[#12122a] border-2 border-slate-100 dark:border-slate-800 shadow-sm text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200"
                   >
-                    <span className="text-[8px] leading-none">✕</span>
-                  </button>
-                </motion.span>
+                    <span>{player}</span>
+                    {session && (
+                      <button type="button" onClick={() => { setEditingIndex(idx); setEditValue(player); setTimeout(() => editRef.current?.focus(), 0); }}
+                        className="w-4 h-4 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/20 transition-colors"
+                      >
+                        <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => { soundManager.playTick(); removeParticipant(idx); }}
+                      aria-label={`Remove ${player}`}
+                      className="w-5 h-5 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-850 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-400 hover:text-red-500 transition-colors"
+                    >
+                      <X size={10} strokeWidth={3} />
+                    </button>
+                  </motion.div>
+                )
               ))}
             </div>
           )}
-        </motion.div>
 
-        {/* Spin wheel container */}
-        <div className="w-full flex items-center justify-center">
-          <SpinWheel />
-        </div>
-
-        {/* Toggle options */}
-        <div className="w-full p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#3b82f6]/20 flex items-center justify-between shadow-[0_0_16px_rgba(59,130,246,0.1)]">
-          <div>
-            <h4 className="text-xs font-black text-[var(--foreground)]">Remove Loser</h4>
-            <p className="text-[10px] text-[#3b82f6]/50 font-semibold mt-0.5">Winner leaves the list</p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" defaultChecked />
-            <div className="w-9 h-5 bg-slate-200 dark:bg-[#1a1a3e] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-[#00c853] peer-checked:to-[#00e676] peer-checked:shadow-[0_0_12px_rgba(0,200,83,0.3)]"></div>
-          </label>
-        </div>
-
-        {/* Big Spin CTA */}
-        <motion.button
-          whileHover={isSpinning || participants.length < 2 ? {} : { scale: 1.03 }}
-          whileTap={isSpinning || participants.length < 2 ? {} : { scale: 0.97 }}
-          onClick={handleSpinClick}
-          disabled={isSpinning || participants.length < 2}
-          className="w-full justify-center py-4 rounded-2xl font-black text-base shadow-xl flex items-center gap-2"
-          style={
-            isSpinning || participants.length < 2
-              ? { background: "var(--sub-accent)", boxShadow: "none", cursor: "not-allowed", color: "var(--text-muted)" }
-              : {
-                  background: "linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)",
-                  boxShadow: "0 6px 30px rgba(59, 130, 246, 0.4)",
-                  color: "#ffffff",
-                }
-          }
-        >
-          {isSpinning ? (
-            <span className="flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-t-transparent border-white rounded-full animate-spin" />
-              Spinning…
-            </span>
-          ) : (
-            <>🎰 Spin Now!</>
+          {participants.length < 2 && (
+            <p className="text-[10px] font-black uppercase tracking-widest text-center text-red-500 animate-pulse mt-1 select-none">
+              ⚠️ Add at least 2 friends to spin the wheel!
+            </p>
           )}
-        </motion.button>
-      </div>
+        </div>
+        {/* END: Name Addition / Squad Members */}
+      </main>
     </div>
   );
 
@@ -498,136 +499,8 @@ export default function WhoPayAppRouter() {
     <GroupView />
   );
 
-  // 8. Troll Corner
-  const renderTrollView = () => (
-    <div className="flex-1 flex flex-col bg-[#f5f0ff] dark:bg-[#0a0a1a] pb-16">
-      {renderHeader("Troll Corner 😈")}
-      
-      {/* Tabs */}
-      <div className="px-4 py-2 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#7c3aed]/20 flex gap-2 select-none">
-        {["roasts", "memes", "challenges"].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setTrollTab(tab as any)}
-            className={`flex-1 py-1.5 rounded-xl text-xs font-black capitalize transition-all ${
-              trollTab === tab
-                ? "bg-gradient-to-r from-[#7c3aed] to-[#ec4899] text-white shadow-[0_0_16px_rgba(124,58,237,0.3)]"
-                : "bg-white/50 dark:bg-[#1a1a3e]/50 text-[#7c3aed]/60 border border-[#7c3aed]/20"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 p-4 space-y-4 overflow-y-auto">
-        {trollTab === "roasts" && (
-          <div className="space-y-3">
-            {roastsList.map((roast, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.08 }}
-                className="p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#7c3aed]/20 relative shadow-[0_0_12px_rgba(124,58,237,0.06)]"
-              >
-                <div className="flex items-center gap-2.5 mb-2">
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#ec4899]/20 to-[#ff6d00]/20 border border-[#ec4899]/20 flex items-center justify-center text-xs">🔥</div>
-                  <span className="text-xs font-black text-[var(--foreground)]">{roast.name}</span>
-                </div>
-                <p className="text-xs font-semibold text-[#7c3aed]/70 dark:text-[#a78bfa]/70 italic">"{roast.roast}"</p>
-                <div className="flex justify-between items-center mt-3 pt-3 border-t border-[#7c3aed]/10 text-[10px] font-bold text-[#7c3aed]/50">
-                  <button 
-                    onClick={() => triggerToast("Copy roast to share!")}
-                    className="flex items-center gap-1 hover:text-[#ec4899] transition-colors"
-                  >
-                    <Share2 size={10} /> Share
-                  </button>
-                  <span className="text-[#ec4899]">❤️ {roast.likes} likes</span>
-                </div>
-              </motion.div>
-            ))}
-            
-            {/* Create roast form */}
-            <div className="p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur border-2 border-dashed border-[#7c3aed]/30 shadow-[0_0_12px_rgba(124,58,237,0.06)]">
-              <span className="text-[10px] font-bold bg-gradient-to-r from-[#7c3aed] to-[#ec4899] bg-clip-text text-transparent uppercase block mb-2">Write Roast:</span>
-              <textarea
-                value={newRoastText}
-                onChange={(e) => setNewRoastText(e.target.value)}
-                placeholder="He's official ATM today..."
-                className="w-full p-2 border border-[#7c3aed]/20 rounded-xl text-xs font-bold bg-white/50 dark:bg-[#1a1a3e]/50 outline-none text-[var(--foreground)]"
-                rows={2}
-              />
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => {
-                  if (!newRoastText.trim()) return;
-                  setRoastsList([
-                    { name: "You 👆", roast: newRoastText.trim(), likes: 0 },
-                    ...roastsList
-                  ]);
-                  setNewRoastText("");
-                  triggerToast("Added roast to feed!");
-                }}
-                className="w-full mt-2 py-2 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#ec4899] text-white font-black text-xs shadow-[0_0_16px_rgba(124,58,237,0.2)]"
-              >
-                Publish Roast 😈
-              </motion.button>
-            </div>
-          </div>
-        )}
-
-        {trollTab === "memes" && (
-          <div className="space-y-4">
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              onClick={() => setView("meme-generator")}
-              className="p-4 rounded-3xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#7c3aed]/20 flex flex-col items-center justify-center text-center cursor-pointer hover:shadow-[0_0_30px_rgba(124,58,237,0.15)] transition-all"
-            >
-              <div className="text-4xl mb-2">🎨</div>
-              <h3 className="font-black text-xs text-[var(--foreground)]">Custom Meme Generator</h3>
-              <p className="text-[10px] text-[#7c3aed]/50 mt-1 font-semibold">Overlay text on funny mascot comics</p>
-            </motion.div>
-            <div className="p-3 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#7c3aed]/20 flex flex-col items-center shadow-[0_0_12px_rgba(124,58,237,0.06)]">
-              <div className="w-full aspect-square bg-gradient-to-br from-[#ec4899] to-[#ff6d00] rounded-2xl flex flex-col items-center justify-between p-4 text-white select-none shadow-inner">
-                <span className="font-black text-sm uppercase text-center">{memeTopText}</span>
-                <span className="text-7xl">😭</span>
-                <span className="font-black text-sm uppercase text-center">{memeBottomText}</span>
-              </div>
-              <span className="text-[10px] font-bold text-[#7c3aed]/50 mt-2">Active Meme Template</span>
-            </div>
-          </div>
-        )}
-
-        {trollTab === "challenges" && (
-          <div className="space-y-3">
-            {[
-              { title: "The Double Or Nothing", desc: "Roll a double? Reroll to double the bill for someone else!", reward: "+100 XP" },
-              { title: "The Lucky Streak", desc: "Escape the bill 3 times in a row. Prove you have high luck rate.", reward: "+150 XP" },
-              { title: "ATM Shield", desc: "Pay 3 times consecutively without leaving the group. Certified ATM.", reward: "+200 XP" }
-            ].map((chall, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.1 }}
-                className="p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur border border-[#7c3aed]/20 flex justify-between items-center shadow-[0_0_12px_rgba(124,58,237,0.06)]"
-              >
-                <div className="flex-1">
-                  <h4 className="text-xs font-black text-[var(--foreground)]">{chall.title}</h4>
-                  <p className="text-[10px] font-semibold text-[#7c3aed]/60 mt-0.5 leading-relaxed">{chall.desc}</p>
-                </div>
-                <span className="text-[10px] font-black text-[#00c853] bg-[#00c853]/10 px-2.5 py-1 rounded-full flex-shrink-0 ml-2 border border-[#00c853]/20">
-                  {chall.reward}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  // 8. Troll Corner (commented out)
+  // const renderTrollView = () => null;
 
   // 9. History Screen
   const [historyTab, setHistoryTab] = useState<"spin" | "dice">("spin");
@@ -639,12 +512,13 @@ export default function WhoPayAppRouter() {
     setHistoryLoading(false);
   };
 
-  useEffect(() => { loadHistory(); }, []);
-
-  const AVATAR_COLORS = [
-    "#ff4081", "#2979ff", "#00c853", "#ff6d00",
-    "#6c3bff", "#00bcd4", "#f44336", "#ffd600",
-  ];
+  useEffect(() => {
+    queueMicrotask(async () => {
+      setHistoryLoading(true);
+      await fetchHistory();
+      setHistoryLoading(false);
+    });
+  }, [fetchHistory, session]);
 
   const getInitials = (name: string) =>
     name.replace(/\p{Emoji}/gu, "").trim().split(" ").map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";
@@ -865,34 +739,112 @@ export default function WhoPayAppRouter() {
           </div>
           <div className="relative z-10 flex flex-col items-center text-center px-6 pt-4">
             <div className="relative mb-4">
-              <div className="w-28 h-28 rounded-full border-4 border-white shadow-lg overflow-hidden bg-[#FFD700]">
-                <img
-                  alt="John Doe"
-                  className="w-full h-full object-cover"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDo74jqV0seIEtUl1f_7zRIUWyKeR1a9H_P-oFQjgxE244jJY312XWrJ2sRTMCQXp86pWWB9_XSN37gTOo6iaY5ISTw14xaqnb4Zv_DnSJsrTh65AyEZ5QXCx3OTdK4oL0OcwuFa4EOIgwMbdpFYkEpadN_fSl8ichpmdJYIcHPDReg8R6CFnO4yqW--VPieJRT1HURyfEOs8prOPmsPHVbrx373PcrluRU4IQCqKiy2mDqym8U4EnxpJ7QOfyqRxXOuA2DJF162jPg"
-                />
+              <div className="w-28 h-28 rounded-full border-4 border-white shadow-lg overflow-hidden bg-gradient-to-br from-purple-500 to-blue-500">
+                {session?.user?.image ? (
+                  <img alt={session.user.name || "SnackBoss"} className="w-full h-full object-cover" src={session.user.image} />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-4xl font-black text-white">
+                    {(session?.user?.name || "SnackBoss")[0].toUpperCase()}
+                  </div>
+                )}
               </div>
-              <motion.div
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => { soundManager.playTick(); setView("settings"); }}
-                className="absolute bottom-0 right-0 bg-[#283044] text-white p-1.5 rounded-full border-2 border-white shadow-sm cursor-pointer"
-              >
-                <Pencil size={16} />
-              </motion.div>
+              {session && (
+                <motion.div
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => { soundManager.playTick(); setEditingName(!editingName); if (!editingName) setNameInput(session?.user?.name || "SnackBoss"); }}
+                  className="absolute bottom-0 right-0 bg-[#283044] text-white p-1.5 rounded-full border-2 border-white shadow-sm cursor-pointer"
+                >
+                  <Pencil size={16} />
+                </motion.div>
+              )}
             </div>
-            <h1 className="text-white font-bold text-2xl mb-1">John Doe</h1>
-            <p className="text-white/70 text-base">john.doe@email.com</p>
+            {editingName && session ? (
+              <div className="flex flex-col items-center gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    maxLength={50}
+                    className="px-4 py-2 rounded-xl text-center text-lg font-bold text-slate-800 bg-white border-2 border-blue-400 outline-none focus:border-blue-600 w-48"
+                    autoFocus
+                    onKeyDown={async (e) => {
+                      if (e.key === "Enter") {
+                        const trimmed = nameInput.trim();
+                        if (trimmed.length < 2) { triggerToast("Name must be at least 2 characters"); return; }
+                        try {
+                          const res = await fetch("/api/auth/update-profile", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ name: trimmed }),
+                          });
+                          if (res.ok) {
+                            await update();
+                            setEditingName(false);
+                            triggerToast("Name updated!");
+                          } else {
+                            const data = await res.json();
+                            triggerToast(data.error || "Failed to update name");
+                          }
+                        } catch { triggerToast("Network error"); }
+                      }
+                      if (e.key === "Escape") setEditingName(false);
+                    }}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={async () => {
+                      const trimmed = nameInput.trim();
+                      if (trimmed.length < 2) { triggerToast("Name must be at least 2 characters"); return; }
+                      try {
+                        const res = await fetch("/api/auth/update-profile", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ name: trimmed }),
+                        });
+                        if (res.ok) {
+                          await update();
+                          setEditingName(false);
+                          triggerToast("Name updated!");
+                        } else {
+                          const data = await res.json();
+                          triggerToast(data.error || "Failed to update name");
+                        }
+                      } catch { triggerToast("Network error"); }
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-green-500 text-white text-xs font-black uppercase tracking-wider hover:bg-green-600 transition-colors"
+                  >
+                    Save
+                  </button>
+                  <button
+                    onClick={() => setEditingName(false)}
+                    className="px-4 py-1.5 rounded-xl bg-white/20 text-white text-xs font-black uppercase tracking-wider hover:bg-white/30 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <h1 className="text-white font-bold text-2xl mb-1">{session?.user?.name || "SnackBoss"}</h1>
+            )}
+            <p className="text-white/70 text-base">{session?.user?.email || ""}</p>
           </div>
         </section>
 
         {/* Stats Section (Overlapping) */}
         <section className="px-6 -mt-8 relative z-20 mb-8">
+          {(() => {
+            const totalRounds = spinHistory.length;
+            const totalPaid = spinHistory.filter((s) => s.winner === s.spinnerName).length;
+            const totalWon = totalRounds - totalPaid;
+            return (
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: "Rounds", value: "27" },
-              { label: "Wins", value: "18" },
-              { label: "Paid Bills", value: "‹1,650" },
+              { label: "Rounds", value: String(totalRounds) },
+              { label: "Won", value: String(totalWon) },
+              { label: "Paid Bills", value: `$${totalPaid * 27}` },
             ].map((stat, idx) => (
               <motion.div
                 key={idx}
@@ -906,6 +858,8 @@ export default function WhoPayAppRouter() {
               </motion.div>
             ))}
           </div>
+        );
+      })()}
         </section>
 
         {/* Menu Section */}
@@ -993,7 +947,7 @@ export default function WhoPayAppRouter() {
                   ✓
                 </motion.span>
               )}
-              <img src={ach.icon} alt={ach.title} className="w-40 h-40 object-contain my-1" />
+              <img src={ach.icon} alt={ach.title} className="w-32 h-32 object-contain my-1" />
               <h4 className="text-[11px] font-black text-[var(--foreground)] truncate w-full">{ach.title}</h4>
               <p className="text-[8px] text-[#3b82f6]/50 font-semibold mt-0.5 leading-relaxed">{ach.desc}</p>
               <span className="text-[9px] font-black text-[#3b82f6] mt-2 bg-[#3b82f6]/5 px-2 py-0.5 rounded border border-[#3b82f6]/20">
@@ -1009,6 +963,8 @@ export default function WhoPayAppRouter() {
   // 13. Create Group Screen
   const [customMemberInput, setCustomMemberInput] = useState("");
   const [showGroupPicker, setShowGroupPicker] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   const handleAddCustomMember = () => {
     const name = customMemberInput.trim();
@@ -1021,25 +977,43 @@ export default function WhoPayAppRouter() {
 
   const renderCreateGroupView = () => (
     <div className="flex-1 flex flex-col bg-[#f5f0ff] dark:bg-[#0a0a1a]">
-      {renderHeader("Create Group 🎨")}
-      <div className="flex-1 p-5 space-y-5 overflow-y-auto">
+      {/* Custom header with black text */}
+      <div className="flex items-center justify-between px-6 py-4 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#7c3aed]/20 sticky top-0 z-20">
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+          onClick={() => { soundManager.playTick(); setView("group"); }}
+          className="w-10 h-10 rounded-[1rem] border-4 border-slate-100 dark:border-slate-800 flex items-center justify-center bg-white dark:bg-[#12122a] shadow-sm text-slate-600 dark:text-white hover:scale-[1.03] active:scale-[0.97] transition-all"
+        >
+          <ArrowLeft size={18} strokeWidth={3} />
+        </motion.button>
+        <h1 className="text-lg font-black text-slate-800 dark:text-white tracking-tight">Create Group</h1>
+        <div className="w-10" />
+      </div>
 
-        {/* Group Name */}
-        <div className="bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl rounded-2xl border border-[#7c3aed]/20 p-4 space-y-4 shadow-[0_0_20px_rgba(124,58,237,0.05)]">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#7c3aed]/60 uppercase tracking-wider">Group Name</label>
+      <div className="flex-1 p-5 space-y-5 overflow-y-auto">
+        {/* Group Name Card */}
+        <div className="bg-white dark:bg-[#12122a] rounded-[1.8rem] border-4 border-slate-100 dark:border-slate-800 p-5 space-y-5 shadow-sm">
+          <div className="flex flex-col gap-2">
+            <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"/></svg>
+              Group Name
+            </label>
             <input
               type="text"
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
               placeholder="e.g. Weekend Squad"
-              className="w-full p-3.5 border border-[#7c3aed]/20 rounded-xl text-sm font-bold bg-white/80 dark:bg-[#1a1a3e]/80 text-[var(--foreground)] outline-none focus:border-[#7c3aed]/50 focus:shadow-[0_0_16px_rgba(124,58,237,0.1)] transition-all"
+              className="w-full px-4 py-3.5 rounded-[1.2rem] border-4 border-slate-100 dark:border-slate-800 bg-white dark:bg-[#12122a] text-sm font-black text-slate-800 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400 transition-all"
             />
           </div>
 
           {/* Group Vibe */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#7c3aed]/60 uppercase tracking-wider">Group Vibe</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"/></svg>
+              Group Vibe
+            </label>
             <div className="grid grid-cols-5 gap-2 select-none">
               {["🎉", "🍲", "😎", "🍻", "🍕"].map((vibe) => (
                 <motion.button
@@ -1047,10 +1021,10 @@ export default function WhoPayAppRouter() {
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
                   onClick={() => setVibeSelected(vibe)}
-                  className={`p-3 rounded-xl text-2xl flex items-center justify-center transition-all ${
+                  className={`p-3.5 rounded-[1.2rem] text-2xl flex items-center justify-center transition-all border-4 ${
                     vibeSelected === vibe
-                      ? "bg-gradient-to-br from-[#7c3aed]/20 to-[#ec4899]/20 border-2 border-[#7c3aed] shadow-[0_0_16px_rgba(124,58,237,0.2)] scale-105"
-                      : "bg-white/80 dark:bg-[#1a1a3e]/80 border border-[#7c3aed]/20 hover:border-[#7c3aed]/40"
+                      ? "bg-blue-50 dark:bg-blue-900/20 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.15)] scale-105"
+                      : "bg-white dark:bg-[#1a1a3e] border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700"
                   }`}
                 >
                   {vibe}
@@ -1060,80 +1034,88 @@ export default function WhoPayAppRouter() {
           </div>
         </div>
 
-        {/* Add Members */}
-        <div className="bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl rounded-2xl border border-[#7c3aed]/20 p-4 space-y-3 shadow-[0_0_20px_rgba(124,58,237,0.05)]">
-          <label className="text-[10px] font-bold text-[#7c3aed]/60 uppercase tracking-wider">Add Members</label>
+        {/* Add Members Card */}
+        <div className="bg-white dark:bg-[#12122a] rounded-[1.8rem] border-4 border-slate-100 dark:border-slate-800 p-5 space-y-4 shadow-sm">
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"/></svg>
+              Add Members
+            </label>
+            <span className="text-[10px] font-black text-slate-400 ml-auto">{newGroupMembers.length} selected</span>
+          </div>
 
           {/* Custom name input */}
           <div className="flex gap-2">
-            <input
-              type="text"
-              value={customMemberInput}
-              onChange={(e) => setCustomMemberInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleAddCustomMember(); }}
-              placeholder="Enter name..."
-              maxLength={15}
-              className="flex-1 p-3 border border-[#7c3aed]/20 rounded-xl text-sm font-semibold bg-white/80 dark:bg-[#1a1a3e]/80 text-[var(--foreground)] outline-none focus:border-[#7c3aed]/50 transition-all"
-            />
+            <div className="flex-1 relative">
+              <input
+                type="text"
+                value={customMemberInput}
+                onChange={(e) => setCustomMemberInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleAddCustomMember(); }}
+                placeholder="Enter name..."
+                maxLength={15}
+                className="w-full pl-10 pr-4 py-3.5 rounded-[1.2rem] border-4 border-slate-100 dark:border-slate-800 bg-white dark:bg-[#12122a] text-sm font-black text-slate-800 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400 transition-all"
+              />
+              <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"/></svg>
+            </div>
             <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               onClick={handleAddCustomMember}
-              className="px-4 py-3 rounded-xl bg-[#7c3aed] text-white font-black text-sm shadow-[0_4px_12px_rgba(124,58,237,0.3)]"
+              className="px-5 py-3.5 rounded-[1.2rem] bg-blue-600 text-white font-black text-xs uppercase tracking-wider border-4 border-blue-800 shadow-[0_4px_0_#1e40af] active:translate-y-[2px] active:shadow-none hover:-translate-y-[1px] transition-all select-none"
             >
               Add
             </motion.button>
           </div>
 
-          {/* Quick select from suggestions */}
-          <div>
-            <p className="text-[9px] font-bold text-[#7c3aed]/40 uppercase tracking-wider mb-2">Quick Select</p>
-            <div className="flex flex-wrap gap-1.5">
-              {["Alex 😎", "Jamie 🌟", "Sam 🎉", "Taylor 🔥", "Morgan 💫", "Casey 🦄"].map((m) => {
-                const isAdded = newGroupMembers.includes(m);
-                return (
-                  <motion.button
-                    key={m}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => {
-                      if (isAdded) {
-                        setNewGroupMembers(newGroupMembers.filter((item) => item !== m));
-                      } else {
-                        setNewGroupMembers([...newGroupMembers, m]);
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
-                      isAdded
-                        ? "bg-[#00c853]/10 border-[#00c853] text-[#00c853]"
-                        : "bg-white/80 dark:bg-[#1a1a3e]/80 border-[#7c3aed]/20 text-[var(--foreground)] hover:border-[#7c3aed]/40"
-                    }`}
-                  >
-                    {m} {isAdded ? "✓" : "+"}
-                  </motion.button>
-                );
-              })}
+          {/* Quick select from existing participants */}
+          {participants.length > 0 && (
+            <div>
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-2">Quick Add from Squad</p>
+              <div className="flex flex-wrap gap-1.5">
+                {participants.map((m) => {
+                  const isAdded = newGroupMembers.includes(m);
+                  return (
+                    <motion.button
+                      key={m}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => {
+                        if (isAdded) {
+                          setNewGroupMembers(newGroupMembers.filter((item) => item !== m));
+                        } else {
+                          setNewGroupMembers([...newGroupMembers, m]);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-black border-2 transition-all ${
+                        isAdded
+                          ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500 text-emerald-600 dark:text-emerald-400"
+                          : "bg-white dark:bg-[#1a1a3e] border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-blue-300 dark:hover:border-blue-700"
+                      }`}
+                    >
+                      {m} {isAdded ? "✓" : "+"}
+                    </motion.button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Selected members list */}
           {newGroupMembers.length > 0 && (
-            <div>
-              <p className="text-[9px] font-bold text-[#7c3aed]/40 uppercase tracking-wider mb-2">
-                Selected ({newGroupMembers.length})
-              </p>
+            <div className="bg-blue-50/50 dark:bg-blue-900/10 rounded-[1.2rem] border-2 border-blue-100 dark:border-blue-900/30 p-3">
               <div className="flex flex-wrap gap-1.5">
                 {newGroupMembers.map((m) => (
                   <div
                     key={m}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#7c3aed]/10 border border-[#7c3aed]/20 text-[11px] font-bold text-[#7c3aed]"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#1a1a3e] border-2 border-blue-200 dark:border-blue-800 text-[11px] font-black text-blue-700 dark:text-blue-300 shadow-sm"
                   >
                     {m}
                     <button
                       onClick={() => setNewGroupMembers(newGroupMembers.filter((item) => item !== m))}
-                      className="ml-0.5 w-4 h-4 rounded-full bg-[#7c3aed]/20 hover:bg-red-400/30 flex items-center justify-center transition-colors"
+                      className="ml-0.5 w-4 h-4 rounded-full bg-blue-100 dark:bg-blue-800 hover:bg-red-200 dark:hover:bg-red-900/50 flex items-center justify-center transition-colors"
                     >
-                      <svg className="w-2.5 h-2.5 text-[#7c3aed]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeWidth="3"/></svg>
+                      <svg className="w-2.5 h-2.5 text-blue-600 dark:text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeWidth="3"/></svg>
                     </button>
                   </div>
                 ))}
@@ -1145,7 +1127,7 @@ export default function WhoPayAppRouter() {
         {/* Create Button */}
         <motion.button
           whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+          whileTap={{ scale: 0.97 }}
           onClick={() => {
             if (!newGroupName.trim()) {
               triggerToast("Enter group name!");
@@ -1162,7 +1144,7 @@ export default function WhoPayAppRouter() {
             setVibeSelected("🎉");
             setView("group");
           }}
-          className="w-full justify-center py-4 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#ec4899] text-white font-black text-sm shadow-[0_0_30px_rgba(124,58,237,0.3)] flex items-center gap-2 tracking-wide"
+          className="w-full py-4 rounded-[1.2rem] bg-blue-600 text-white font-black text-sm uppercase tracking-wider border-4 border-blue-800 shadow-[0_6px_0_#1e40af] active:translate-y-[2px] active:shadow-none hover:-translate-y-[1px] transition-all select-none flex items-center justify-center gap-2"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 5v14m-7-7h14" strokeLinecap="round" strokeWidth="3"/></svg>
           Create Group
@@ -1246,77 +1228,8 @@ export default function WhoPayAppRouter() {
     <SettingsView />
   );
 
-  // 16. Meme Generator
-  const renderMemeGeneratorView = () => (
-    <div className="flex-1 flex flex-col bg-[#f5f0ff] dark:bg-[#0a0a1a]">
-      {renderHeader("Meme Generator 🎨", "troll")}
-      <div className="flex-1 p-5 space-y-4 overflow-y-auto">
-        {/* Meme canvas mockup */}
-        <div className="p-4 rounded-2xl bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border border-[#7c3aed]/20 flex flex-col items-center shadow-[0_0_20px_rgba(124,58,237,0.08)]">
-          <div className="w-full aspect-square bg-gradient-to-br from-[#ec4899] via-[#7c3aed] to-[#ff6d00] rounded-3xl flex flex-col items-center justify-between p-5 text-white select-none shadow-[0_0_30px_rgba(236,72,153,0.2)]">
-            <span className="font-black text-base uppercase text-center leading-tight tracking-wider drop-shadow-lg">{memeTopText}</span>
-            <motion.div
-              animate={{ scale: [1, 1.05, 1] }}
-              transition={{ duration: 2, repeat: Infinity }}
-              className="text-8xl my-2"
-            >😭</motion.div>
-            <span className="font-black text-base uppercase text-center leading-tight tracking-wider drop-shadow-lg">{memeBottomText}</span>
-          </div>
-        </div>
-
-        {/* Text inputs */}
-        <div className="space-y-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-[#7c3aed]/60 uppercase">Top Header Text</label>
-            <input
-              type="text"
-              value={tempMemeTop}
-              onChange={(e) => setTempMemeTop(e.target.value)}
-              placeholder="WHEN ALEX SEES THE BILL"
-              className="w-full p-3 border border-[#7c3aed]/20 rounded-xl text-xs font-bold bg-white/70 dark:bg-[#12122a]/80 backdrop-blur text-[var(--foreground)] outline-none focus:border-[#7c3aed]/50 focus:shadow-[0_0_16px_rgba(124,58,237,0.1)] transition-all"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-[#7c3aed]/60 uppercase">Bottom Footer Text</label>
-            <input
-              type="text"
-              value={tempMemeBottom}
-              onChange={(e) => setTempMemeBottom(e.target.value)}
-              placeholder="NOT TODAY BRO!"
-              className="w-full p-3 border border-[#7c3aed]/20 rounded-xl text-xs font-bold bg-white/70 dark:bg-[#12122a]/80 backdrop-blur text-[var(--foreground)] outline-none focus:border-[#7c3aed]/50 focus:shadow-[0_0_16px_rgba(124,58,237,0.1)] transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Buttons */}
-        <div className="grid grid-cols-2 gap-2 mt-2">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              soundManager.playTick();
-              setMemeText(tempMemeTop, tempMemeBottom);
-              triggerToast("Meme text saved!");
-            }}
-            className="py-3 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#4f28cc] text-white font-black text-xs shadow-[0_0_20px_rgba(124,58,237,0.3)]"
-          >
-            Apply Changes
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              soundManager.playTick();
-              triggerToast("Meme copied to sharing drawer!");
-            }}
-            className="py-3 rounded-2xl bg-gradient-to-r from-[#ec4899] to-[#ff6d00] text-white font-black text-xs shadow-[0_0_20px_rgba(236,72,153,0.3)]"
-          >
-            Share Meme 🎨
-          </motion.button>
-        </div>
-      </div>
-    </div>
-  );
+  // 16. Meme Generator (commented out)
+  // const renderMemeGeneratorView = () => null;
 
   // VIEW ROUTER
   const renderCurrentView = () => {
@@ -1335,8 +1248,8 @@ export default function WhoPayAppRouter() {
         return renderResultView();
       case "group":
         return renderGroupView();
-      case "troll":
-        return renderTrollView();
+      // case "troll":
+      //   return renderTrollView();
       case "history":
         return renderHistoryView();
       case "leaderboard":
@@ -1351,23 +1264,12 @@ export default function WhoPayAppRouter() {
         return renderJoinGroupView();
       case "settings":
         return renderSettingsView();
-      case "meme-generator":
-        return renderMemeGeneratorView();
+      // case "meme-generator":
+      //   return renderMemeGeneratorView();
       default:
         return renderHomeView();
     }
   };
-
-  // Determine if bottom nav bar should render in the simulator
-  const showBottomNav = [
-    "home",
-    "group",
-    "history",
-    "profile",
-    "leaderboard",
-    "achievements",
-    "troll",
-  ].includes(currentView);
 
   return (
     <div className="flex h-screen bg-payspin-bg dark:bg-payspin-dark-bg text-payspin-text dark:text-white font-sans overflow-hidden">

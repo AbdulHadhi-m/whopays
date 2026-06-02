@@ -4,6 +4,7 @@ import React from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 // ─── Reusable sub-components ────────────────────────────────────────────────
 
@@ -155,11 +156,13 @@ export default function SettingsView() {
 
   const isDark = theme === "dark";
   const router = useRouter();
+  const { data: session } = useSession();
+  const [toast, setToast] = React.useState<string | null>(null);
 
-  const handleToast = (msg: string) => {
-    // Light haptic if available
+  const showToast = (msg: string) => {
+    setToast(msg);
     if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-    console.log(msg); // No triggerToast here — it lives in page.tsx; toast can be added if needed
+    setTimeout(() => setToast(null), 2000);
   };
 
   return (
@@ -190,12 +193,12 @@ export default function SettingsView() {
           <NavRow
             icon={<IconUser />}
             label="Edit Profile"
-            onClick={() => { soundManager.playTick(); handleToast("Edit Profile"); }}
+            onClick={() => { soundManager.playTick(); setView("profile"); }}
           />
           <NavRow
             icon={<IconLock />}
             label="Change Password"
-            onClick={() => { soundManager.playTick(); handleToast("Change Password"); }}
+            onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
           />
         </Section>
 
@@ -231,10 +234,7 @@ export default function SettingsView() {
           <NavRow
             icon={<IconBell />}
             label="Notifications"
-            onClick={() => {
-              soundManager.playTick();
-              setNotificationsEnabled(!notificationsEnabled);
-            }}
+            onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
           />
         </Section>
 
@@ -252,18 +252,27 @@ export default function SettingsView() {
           />
         </Section>
 
-        {/* Log Out */}
-        <button
-          onClick={() => {
-            soundManager.playTick();
-            setView("splash");
-          }}
-          className="w-full flex items-center justify-center gap-2 py-4 rounded-xl border-2 border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-500/5 text-red-500 dark:text-red-400 font-bold text-base hover:bg-red-100 dark:hover:bg-red-500/10 active:scale-[0.98] transition-all"
-        >
-          <IconLogOut />
-          Log Out
-        </button>
+        {/* Log Out (only for logged-in users) */}
+        {session?.user && (
+          <button
+            onClick={() => {
+              soundManager.playTick();
+              setView("splash");
+            }}
+            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl border-2 border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-500/5 text-red-500 dark:text-red-400 font-bold text-base hover:bg-red-100 dark:hover:bg-red-500/10 active:scale-[0.98] transition-all"
+          >
+            <IconLogOut />
+            Log Out
+          </button>
+        )}
       </div>
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 font-extrabold text-sm px-6 py-3 rounded-2xl shadow-2xl z-50 animate-bounce">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

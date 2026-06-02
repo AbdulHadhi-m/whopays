@@ -85,13 +85,8 @@ export default function HeroArea() {
               </div>
             ))}
           </div>
-          <div className="pr-2">
-            <div className="flex items-center gap-1 text-[#fbbf24] mb-0.5">
-              {[1,2,3,4,5].map((i) => <Star key={i} size={16} fill="currentColor" strokeWidth={0} />)}
-            </div>
-            <p className="text-xs font-black text-slate-500 dark:text-slate-400">
-              <span className="text-slate-800 dark:text-white">50,000+</span> happy groups
-            </p>
+          <div className="flex items-center gap-1 text-[#fbbf24] mb-0.5">
+            {[1,2,3,4,5].map((i) => <Star key={i} size={16} fill="currentColor" strokeWidth={0} />)}
           </div>
         </motion.div>
       </div>

@@ -81,13 +81,6 @@ export default function HeroBanner() {
                 </div>
               ))}
             </div>
-            <div>
-              <p className="text-white font-black text-sm">50,000+ happy groups</p>
-              <div className="flex items-center gap-1 text-yellow-300 text-xs font-bold">
-                ⭐⭐⭐⭐⭐
-                <span className="text-white/70 ml-1">4.9/5 (2.5k reviews)</span>
-              </div>
-            </div>
           </div>
         </div>
 

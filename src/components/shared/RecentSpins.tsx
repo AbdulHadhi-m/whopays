@@ -30,16 +30,15 @@ export default function RecentSpins() {
   const [activeTab, setActiveTab] = useState<Tab>("spin");
   const [loading, setLoading] = useState(false);
 
-  const load = async () => {
+  const load = () => {
     setLoading(true);
-    await fetchHistory();
-    setLoading(false);
+    fetchHistory().finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchHistory]);
 
   const formatTime = (iso: string) => {
     try {

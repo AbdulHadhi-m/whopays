@@ -13,6 +13,10 @@ interface SpinHistoryItem {
   winner: string;
   createdAt: Date;
   type?: string;
+  dice1?: number;
+  dice2?: number;
+  userEmail?: string;
+  spinnerName?: string;
 }
 
 // Global in-memory storage to persist session data during dev mode when DB is not connected
@@ -22,26 +26,7 @@ const globalRef = global as unknown as {
 };
 
 if (!globalRef.mockDb) {
-  globalRef.mockDb = [
-    {
-      id: "mock-1",
-      participants: ["Skibidi", "Gyatt", "Rizzler", "Fanum"],
-      winner: "Gyatt",
-      createdAt: new Date(Date.now() - 5 * 60 * 1000), // 5 min ago
-    },
-    {
-      id: "mock-2",
-      participants: ["Alpha", "Beta", "Sigma", "Chad"],
-      winner: "Sigma",
-      createdAt: new Date(Date.now() - 15 * 60 * 1000), // 15 min ago
-    },
-    {
-      id: "mock-3",
-      participants: ["Cap", "NoCap", "Slay", "Sus", "Bussin"],
-      winner: "Cap",
-      createdAt: new Date(Date.now() - 45 * 60 * 1000), // 45 min ago
-    }
-  ];
+  globalRef.mockDb = [];
 }
 
 export const getMockDb = () => globalRef.mockDb;

@@ -1,11 +1,12 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import React, { useEffect, useRef } from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 
 export default function ResultView() {
-  const { winner, setWinner, setView } = useGameStore();
+  const { winner, setWinner, setView, lastGameType } = useGameStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export default function ResultView() {
   const handleNextRound = () => {
     soundManager.playTick();
     setWinner(null, null);
-    setView("dice");
+    setView(lastGameType === "dice" ? "dice" : "spin");
   };
 
   const handleBackHome = () => {
@@ -184,7 +185,7 @@ export default function ResultView() {
         {/* BEGIN: CharacterIllustration */}
         <div className="relative w-full aspect-square max-w-[280px] flex items-center justify-center mb-8" data-purpose="character-container">
           <div className="halo animate-pulse-halo dark:opacity-20"></div>
-          <img alt="Winning Mascot" className="w-full h-full object-contain relative z-10" src="/logos/whopayLogo.svg" />
+          <img alt="Winning Mascot" className="w-full h-full object-contain relative z-10" src="/logos/whopayLogo.png" />
         </div>
         {/* END: CharacterIllustration */}
 
