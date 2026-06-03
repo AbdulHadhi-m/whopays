@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { useGameStore } from "@/store/useGameStore";
 import { useSession } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
@@ -11,7 +12,7 @@ import DiceView from "@/components/dashboard/DiceView";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Users, ArrowLeft, Settings,
-  Trophy, History, Share2, LogOut, ChevronRight, Pencil, UserPlus, RefreshCw, AlertTriangle, Volume2, VolumeX, Dices, X
+  Trophy, History, Share2, LogOut, LogIn, ChevronRight, Pencil, UserPlus, RefreshCw, AlertTriangle, Volume2, VolumeX, Dices, X
 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import MobileNav from "@/components/layout/MobileNav";
@@ -20,6 +21,8 @@ import ResultView from "@/components/dashboard/ResultView";
 import GroupView from "@/components/dashboard/GroupView";
 import SettingsView from "@/components/dashboard/SettingsView";
 import LeaderboardView from "@/components/dashboard/LeaderboardView";
+import EditProfileModal from "@/components/profile/EditProfileModal";
+import { AVATAR_EMOJI_MAP, AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP } from "@/constants";
 
 // AVATAR COLORS FOR GROUP SCREEN AND OTHERS
 const AVATAR_COLORS = [
@@ -57,13 +60,13 @@ export default function WhoPayAppRouter() {
   const [newGroupMembers, setNewGroupMembers] = useState<string[]>([]);
   const [vibeSelected, setVibeSelected] = useState("🎉");
   const { data: session, update } = useSession();
+  const router = useRouter();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
   const editRef = useRef<HTMLInputElement>(null);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState("");
+  const [showEditProfile, setShowEditProfile] = useState(false);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -704,6 +707,12 @@ export default function WhoPayAppRouter() {
 
   // 11. Profile
   const renderProfileView = () => {
+    const avatarStyleId = (session?.user as Record<string, unknown>)?.avatarStyle as string | undefined;
+    const defaultId = "purple-blue";
+    const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP[defaultId];
+    const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP[defaultId];
+    const avatarEmoji = AVATAR_EMOJI_MAP[avatarStyleId || ""] || AVATAR_EMOJI_MAP[defaultId];
+
     return (
       <div className="flex-1 flex flex-col bg-[#faf8ff] dark:bg-[#0a0a1a] pb-16">
         {/* Fixed Top App Bar */}
@@ -739,12 +748,13 @@ export default function WhoPayAppRouter() {
           </div>
           <div className="relative z-10 flex flex-col items-center text-center px-6 pt-4">
             <div className="relative mb-4">
-              <div className="w-28 h-28 rounded-full border-4 border-white shadow-lg overflow-hidden bg-gradient-to-br from-purple-500 to-blue-500">
+              <div className="w-28 h-28 rounded-full border-4 border-white shadow-lg overflow-hidden"
+                style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
                 {session?.user?.image ? (
                   <img alt={session.user.name || "SnackBoss"} className="w-full h-full object-cover" src={session.user.image} />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-4xl font-black text-white">
-                    {(session?.user?.name || "SnackBoss")[0].toUpperCase()}
+                  <div className="w-full h-full flex items-center justify-center text-3xl">
+                    {avatarEmoji}
                   </div>
                 )}
               </div>
@@ -752,84 +762,26 @@ export default function WhoPayAppRouter() {
                 <motion.div
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => { soundManager.playTick(); setEditingName(!editingName); if (!editingName) setNameInput(session?.user?.name || "SnackBoss"); }}
+                  onClick={() => { soundManager.playTick(); setShowEditProfile(true); }}
                   className="absolute bottom-0 right-0 bg-[#283044] text-white p-1.5 rounded-full border-2 border-white shadow-sm cursor-pointer"
                 >
                   <Pencil size={16} />
                 </motion.div>
               )}
             </div>
-            {editingName && session ? (
-              <div className="flex flex-col items-center gap-2 mb-1">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    maxLength={50}
-                    className="px-4 py-2 rounded-xl text-center text-lg font-bold text-slate-800 bg-white border-2 border-blue-400 outline-none focus:border-blue-600 w-48"
-                    autoFocus
-                    onKeyDown={async (e) => {
-                      if (e.key === "Enter") {
-                        const trimmed = nameInput.trim();
-                        if (trimmed.length < 2) { triggerToast("Name must be at least 2 characters"); return; }
-                        try {
-                          const res = await fetch("/api/auth/update-profile", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ name: trimmed }),
-                          });
-                          if (res.ok) {
-                            await update();
-                            setEditingName(false);
-                            triggerToast("Name updated!");
-                          } else {
-                            const data = await res.json();
-                            triggerToast(data.error || "Failed to update name");
-                          }
-                        } catch { triggerToast("Network error"); }
-                      }
-                      if (e.key === "Escape") setEditingName(false);
-                    }}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={async () => {
-                      const trimmed = nameInput.trim();
-                      if (trimmed.length < 2) { triggerToast("Name must be at least 2 characters"); return; }
-                      try {
-                        const res = await fetch("/api/auth/update-profile", {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ name: trimmed }),
-                        });
-                        if (res.ok) {
-                          await update();
-                          setEditingName(false);
-                          triggerToast("Name updated!");
-                        } else {
-                          const data = await res.json();
-                          triggerToast(data.error || "Failed to update name");
-                        }
-                      } catch { triggerToast("Network error"); }
-                    }}
-                    className="px-4 py-1.5 rounded-xl bg-green-500 text-white text-xs font-black uppercase tracking-wider hover:bg-green-600 transition-colors"
-                  >
-                    Save
-                  </button>
-                  <button
-                    onClick={() => setEditingName(false)}
-                    className="px-4 py-1.5 rounded-xl bg-white/20 text-white text-xs font-black uppercase tracking-wider hover:bg-white/30 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <h1 className="text-white font-bold text-2xl mb-1">{session?.user?.name || "SnackBoss"}</h1>
+            <h1 className="text-white font-bold text-2xl mb-1">{session?.user?.name || "SnackBoss"}</h1>
+            <p className="text-white/70 text-base mb-3">{session?.user?.email || ""}</p>
+            {session && (
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => { soundManager.playTick(); setShowEditProfile(true); }}
+                className="px-5 py-2 bg-white/20 hover:bg-white/30 text-white font-bold text-sm rounded-xl backdrop-blur-sm border border-white/30 transition-all flex items-center gap-2"
+              >
+                <Pencil size={14} />
+                Edit Profile
+              </motion.button>
             )}
-            <p className="text-white/70 text-base">{session?.user?.email || ""}</p>
           </div>
         </section>
 
@@ -866,6 +818,7 @@ export default function WhoPayAppRouter() {
         <section className="px-6 space-y-3">
           <div className="bg-white dark:bg-[#1a1a3e] rounded-xl shadow-sm border border-black/5 dark:border-white/5 overflow-hidden">
             {[
+              { label: "Edit Profile", icon: Pencil, action: () => setShowEditProfile(true) },
               { label: "My Groups", icon: Users, action: () => setView("group") },
               { label: "History", icon: History, action: () => setView("history") },
               { label: "Friends", icon: UserPlus, action: () => setView("group") },
@@ -886,16 +839,27 @@ export default function WhoPayAppRouter() {
             ))}
           </div>
 
-          {/* Log out */}
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => { soundManager.playTick(); setView("splash"); }}
-            className="w-full mt-8 flex items-center justify-center gap-2 p-4 text-red-500 font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
-          >
-            <LogOut size={20} />
-            <span>Log out</span>
-          </motion.button>
+          {session ? (
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => { soundManager.playTick(); setView("splash"); }}
+              className="w-full mt-8 flex items-center justify-center gap-2 p-4 text-red-500 font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+            >
+              <LogOut size={20} />
+              <span>Log out</span>
+            </motion.button>
+          ) : (
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => { soundManager.playTick(); router.push("/signin"); }}
+              className="w-full mt-8 flex items-center justify-center gap-2 p-4 text-blue-500 font-bold rounded-xl hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
+            >
+              <LogIn size={20} />
+              <span>Sign in</span>
+            </motion.button>
+          )}
         </section>
       </div>
     );
@@ -1308,6 +1272,9 @@ export default function WhoPayAppRouter() {
 
       {/* Bottom Nav (mobile only) */}
       <MobileNav />
+
+      {/* Edit Profile Modal */}
+      {showEditProfile && <EditProfileModal onClose={() => setShowEditProfile(false)} />}
     </div>
   );
 }

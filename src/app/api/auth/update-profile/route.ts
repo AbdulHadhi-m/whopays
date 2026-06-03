@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: firstError.message }, { status: 400 });
     }
 
-    const { name } = parsed.data;
+    const { name, avatarStyle } = parsed.data;
     const trimmedName = name.trim();
 
     // 3. Rate limiting by user
@@ -41,9 +41,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     const db = client.db();
+    const update: Record<string, unknown> = { name: trimmedName, updatedAt: new Date() };
+    if (avatarStyle !== undefined) update.avatarStyle = avatarStyle;
+
     const result = await db.collection("users").updateOne(
       { email: session.user.email },
-      { $set: { name: trimmedName, updatedAt: new Date() } }
+      { $set: update }
     );
 
     if (result.matchedCount === 0) {
@@ -58,10 +61,10 @@ export async function PATCH(req: NextRequest) {
       email: session.user.email,
       ip,
       userAgent: req.headers.get("user-agent") || "unknown",
-      metadata: { oldName: session.user.name, newName: trimmedName },
+      metadata: { oldName: session.user.name, newName: trimmedName, avatarStyle },
     });
 
-    return NextResponse.json({ name: trimmedName, success: true });
+    return NextResponse.json({ name: trimmedName, avatarStyle, success: true });
   } catch (err) {
     console.error("Update profile error:", err);
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });

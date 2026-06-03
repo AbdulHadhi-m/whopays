@@ -138,6 +138,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             if (dbUser) {
               token.id = dbUser._id.toString()
               token.name = dbUser.name || token.name
+              token.avatarStyle = dbUser.avatarStyle
               token.emailVerified = !!dbUser.emailVerified
             }
           } catch (e) {
@@ -152,6 +153,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           const dbUser = await db.collection("users").findOne({ email: token.email })
           if (dbUser) {
             token.id = dbUser._id.toString()
+            token.avatarStyle = dbUser.avatarStyle
             token.emailVerified = !!dbUser.emailVerified
           }
         }
@@ -164,6 +166,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.email = token.email as string
         session.user.name = token.name as string
         session.user.image = token.picture as string | null
+        ;(session.user as unknown as Record<string, unknown>).avatarStyle = token.avatarStyle
       }
       return session
     },

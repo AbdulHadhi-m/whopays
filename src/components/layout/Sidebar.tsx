@@ -6,6 +6,7 @@ import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { AVATAR_EMOJI_MAP, AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP } from "@/constants";
 
 export default function Sidebar() {
   const { currentView, setView, theme, toggleTheme } = useGameStore();
@@ -62,19 +63,27 @@ export default function Sidebar() {
         {status === "loading" ? (
           <div className="h-10 rounded-xl bg-gray-200 dark:bg-white/10 animate-pulse" />
         ) : status === "authenticated" ? (
-          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-gray-100 dark:bg-white/5">
-            <div className="flex items-center gap-2 min-w-0">
-              {session?.user?.image ? (
-                <img src={session.user.image} alt="" className="w-8 h-8 rounded-full object-cover" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
-                  {(session?.user?.name || session?.user?.email || "U")[0].toUpperCase()}
-                </div>
-              )}
-              <span className="text-sm font-semibold truncate text-gray-900 dark:text-white">
-                {session?.user?.name || session?.user?.email?.split("@")[0] || "User"}
-              </span>
-            </div>
+          (() => {
+            const avatarStyleId = (session?.user as Record<string, unknown>)?.avatarStyle as string | undefined;
+            const defaultId = "purple-blue";
+            const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP[defaultId];
+            const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP[defaultId];
+            const emoji = AVATAR_EMOJI_MAP[avatarStyleId || ""] || AVATAR_EMOJI_MAP[defaultId];
+            return (
+            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-gray-100 dark:bg-white/5">
+              <div className="flex items-center gap-2 min-w-0">
+                {session?.user?.image ? (
+                  <img src={session.user.image} alt="" className="w-8 h-8 rounded-full object-cover" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs"
+                    style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
+                    <span className="text-xs leading-none">{emoji}</span>
+                  </div>
+                )}
+                <span className="text-sm font-semibold truncate text-gray-900 dark:text-white">
+                  {session?.user?.name || session?.user?.email?.split("@")[0] || "User"}
+                </span>
+              </div>
             <button
               onClick={() => router.push("/signout")}
               className="p-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-500/20 text-gray-400 hover:text-red-500 transition-colors"
@@ -83,6 +92,8 @@ export default function Sidebar() {
               <LogOut size={16} />
             </button>
           </div>
+          );
+        })()
         ) : (
           <div className="space-y-2">
             <button

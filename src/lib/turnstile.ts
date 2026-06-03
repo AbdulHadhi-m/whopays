@@ -5,7 +5,7 @@ const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY || "";
  * Returns true only if the token is valid.
  */
 export async function verifyTurnstileToken(
-  token: string,
+  token: string | undefined,
   ip?: string
 ): Promise<boolean> {
   // Allow bypass when Turnstile is not configured (dev/local)
@@ -13,6 +13,8 @@ export async function verifyTurnstileToken(
     console.warn("⚠️ TURNSTILE_SECRET_KEY not set — skipping Turnstile verification");
     return true;
   }
+
+  if (!token) return false;
 
   try {
     const formData = new URLSearchParams({

@@ -30,7 +30,7 @@ const otp = z
   .length(6, "OTP must be a 6-digit code")
   .regex(/^\d{6}$/, "OTP must be a 6-digit code");
 
-const turnstileToken = z.string().min(1, "Turnstile token is required");
+const turnstileToken = z.string().optional();
 
 // ── Schemas ──────────────────────────────────────────────────────────────
 
@@ -87,6 +87,7 @@ export const updateProfileSchema = z.object({
     .trim()
     .min(2, "Name must be at least 2 characters")
     .max(50, "Name must be at most 50 characters"),
+  avatarStyle: z.string().optional(),
 });
 
 export const createGroupSchema = z.object({
