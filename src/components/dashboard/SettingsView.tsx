@@ -4,7 +4,7 @@ import React from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 
 // ─── Reusable sub-components ────────────────────────────────────────────────
 
@@ -257,7 +257,7 @@ export default function SettingsView() {
           <button
             onClick={() => {
               soundManager.playTick();
-              setView("splash");
+              signOut({ callbackUrl: "/signin" });
             }}
             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl border-2 border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-500/5 text-red-500 dark:text-red-400 font-bold text-base hover:bg-red-100 dark:hover:bg-red-500/10 active:scale-[0.98] transition-all"
           >

@@ -96,10 +96,23 @@ export async function POST(req: NextRequest) {
     let dice2: number | undefined;
 
     if (type === "dice") {
-      dice1 = Math.floor(Math.random() * 6) + 1;
-      dice2 = Math.floor(Math.random() * 6) + 1;
-      selectedIndex = (dice1 + dice2) % participants.length;
+      const N = participants.length;
+      selectedIndex = Math.floor(Math.random() * N);
       winnerName = participants[selectedIndex];
+      let found = false;
+      for (let d1 = 1; d1 <= 6 && !found; d1++) {
+        for (let d2 = 1; d2 <= 6 && !found; d2++) {
+          if ((d1 + d2) % N === selectedIndex) {
+            dice1 = d1;
+            dice2 = d2;
+            found = true;
+          }
+        }
+      }
+      if (!found) {
+        dice1 = Math.floor(Math.random() * 6) + 1;
+        dice2 = Math.floor(Math.random() * 6) + 1;
+      }
     } else {
       selectedIndex = Math.floor(Math.random() * participants.length);
       winnerName = participants[selectedIndex];

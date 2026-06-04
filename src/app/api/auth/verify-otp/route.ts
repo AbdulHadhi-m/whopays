@@ -80,10 +80,7 @@ export async function POST(request: Request) {
       )
     }
 
-    // 7. Delete OTP after successful verification
-    await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
-
-    // 8. Mark email as verified if this was a verification OTP
+    // 7. Mark email as verified if this was a verification OTP
     if (tokenDoc.purpose === "verification" || !tokenDoc.purpose) {
       await db.collection("users").updateOne(
         { email: normalizedEmail },
@@ -91,7 +88,7 @@ export async function POST(request: Request) {
       )
     }
 
-    // 9. Audit log
+    // 8. Audit log
     const { ip, userAgent } = getRequestMetadata(request)
     logAuditEvent({
       action: "email_verified",

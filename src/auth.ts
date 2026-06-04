@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials"
 import { MongoDBAdapter } from "@auth/mongodb-adapter"
 import clientPromise from "@/lib/mongodb"
 import bcrypt from "bcryptjs"
+import { verifyOtpHash, MAX_ATTEMPTS } from "@/lib/otp"
 
 if (!clientPromise) {
   throw new Error("MONGODB_URI is required for authentication")
@@ -88,13 +89,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const tokenDoc = await db
           .collection("verification_tokens")
-          .findOne({ identifier: email, token: otp })
+          .findOne({ identifier: email })
 
         if (!tokenDoc) return null
         if (new Date() > tokenDoc.expires) {
           await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
           return null
         }
+
+        const attempts = (tokenDoc.attempts || 0) + 1
+        await db.collection("verification_tokens").updateOne(
+          { _id: tokenDoc._id },
+          { $inc: { attempts: 1 } }
+        )
+
+        if (attempts > MAX_ATTEMPTS) {
+          await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
+          return null
+        }
+
+        const isValid = verifyOtpHash(otp, tokenDoc.tokenHash, tokenDoc.tokenSalt)
+        if (!isValid) return null
 
         await db.collection("verification_tokens").deleteOne({ _id: tokenDoc._id })
 

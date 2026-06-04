@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/store/useGameStore";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
 import SpinWheel from "@/components/wheel/SpinWheel";
 import DiceView from "@/components/dashboard/DiceView";
@@ -140,73 +140,7 @@ export default function WhoPayAppRouter() {
 
   // VIEWS IMPLEMENTATION
 
-  // 1. Splash Screen
-  const renderSplashView = () => (
-    <div className="flex-1 flex flex-col justify-between p-6 text-center bg-gradient-to-br from-[#0a0a1a] via-[#1a0a3e] to-[#0a0a1a] text-white relative overflow-hidden">
-      {/* Floating particle dots */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {[...Array(12)].map((_, i) => (
-          <motion.div
-            key={i}
-            className="absolute w-1.5 h-1.5 rounded-full bg-[#7c3aed]/40"
-            style={{ left: `${(i * 8.3) % 100}%`, top: `${(i * 13.7) % 100}%` }}
-            animate={{ y: [0, -30, 0], opacity: [0.2, 0.8, 0.2] }}
-            transition={{ duration: 2 + i % 3, repeat: Infinity, delay: i * 0.3 }}
-          />
-        ))}
-      </div>
-      <div className="mt-8 flex flex-col items-center relative z-10">
-        <motion.div
-          animate={{ scale: [1, 1.08, 1], rotate: [0, -8, 8, 0] }}
-          transition={{ duration: 3, repeat: Infinity }}
-          className="text-7xl mb-4 w-28 h-28 rounded-full bg-white/5 backdrop-blur-lg border border-[#7c3aed]/30 flex items-center justify-center shadow-[0_0_40px_rgba(124,58,237,0.3)] select-none"
-        >
-          😜
-        </motion.div>
-        <h1 className="text-5xl font-black tracking-tight mb-2 bg-gradient-to-r from-[#7c3aed] via-[#ec4899] to-[#ff6d00] bg-clip-text text-transparent">
-          WhoPay
-        </h1>
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="text-white/80 font-black text-xs px-4 py-1.5 rounded-full bg-white/5 backdrop-blur border border-white/10 inline-block"
-        >
-          Spin it. Roll it. You pay it! 😜
-        </motion.p>
-      </div>
-
-      <div className="flex flex-col gap-3 mb-4 relative z-10">
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => {
-            soundManager.playTick();
-            setView("home");
-          }}
-          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#ec4899] text-white font-black text-base shadow-[0_0_30px_rgba(124,58,237,0.4)] hover:shadow-[0_0_50px_rgba(124,58,237,0.6)] transition-all cursor-pointer"
-        >
-          {"Let's Get Started"}
-        </motion.button>
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => {
-            soundManager.playTick();
-            setView("home");
-          }}
-          className="w-full py-4 rounded-2xl bg-white/5 backdrop-blur-lg text-white font-bold text-sm border border-white/10 hover:bg-white/10 transition-all cursor-pointer"
-        >
-          I Already Have an Account
-        </motion.button>
-        <span className="text-[10px] text-white/40 font-bold uppercase tracking-wider mt-2">
-          Built for fun. Made to troll. 😈
-        </span>
-      </div>
-    </div>
-  );
-
-  // 2. Home Screen
+  // 1. Home Screen
   const renderHomeView = () => (
     <HomeView />
   );
@@ -843,7 +777,7 @@ export default function WhoPayAppRouter() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => { soundManager.playTick(); setView("splash"); }}
+              onClick={() => { soundManager.playTick(); signOut({ callbackUrl: "/signin" }); }}
               className="w-full mt-8 flex items-center justify-center gap-2 p-4 text-red-500 font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
             >
               <LogOut size={20} />
@@ -1198,8 +1132,6 @@ export default function WhoPayAppRouter() {
   // VIEW ROUTER
   const renderCurrentView = () => {
     switch (currentView) {
-      case "splash":
-        return renderSplashView();
       case "home":
         return renderHomeView();
       case "spin":

@@ -504,9 +504,21 @@ export const useGameStore = create<GameState>((set, get) => ({
       return data;
     } catch (err) {
       console.error("Error triggering server dice roll:", err);
-      const dice1 = Math.floor(Math.random() * 6) + 1;
-      const dice2 = Math.floor(Math.random() * 6) + 1;
-      const fallbackIndex = (dice1 + dice2) % participants.length;
+      const N = participants.length;
+      const fallbackIndex = Math.floor(Math.random() * N);
+      let fd1 = 0, fd2 = 0;
+      let found = false;
+      for (let d1 = 1; d1 <= 6 && !found; d1++) {
+        for (let d2 = 1; d2 <= 6 && !found; d2++) {
+          if ((d1 + d2) % N === fallbackIndex) {
+            fd1 = d1;
+            fd2 = d2;
+            found = true;
+          }
+        }
+      }
+      const dice1 = found ? fd1 : Math.floor(Math.random() * 6) + 1;
+      const dice2 = found ? fd2 : Math.floor(Math.random() * 6) + 1;
 
       if (diceMode === "double") {
         const idx2 = (fallbackIndex + 1) % participants.length;
