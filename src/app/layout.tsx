@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
   description:
     "The most fun way to decide who pays the bill. Spin a wheel or roll 3D dice with friends and let fate choose the payer.",
-  icons: { icon: "/logos/whopayLogo.png", apple: "/logos/whopayLogo.png" },
+  icons: { icon: "/logos/favicon.png", apple: "/logos/whopayLogo.png" },
   metadataBase: new URL(siteUrl),
   alternates: { canonical: "/" },
   openGraph: {
@@ -87,7 +87,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="preload"
-          href="/logos/whopayLogo.png"
+          href="/logos/favicon.png"
           as="image"
           type="image/png"
         />

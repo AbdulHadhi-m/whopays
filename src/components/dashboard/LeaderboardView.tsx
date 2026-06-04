@@ -179,30 +179,7 @@ export default function LeaderboardView() {
         </button>
       </header>
 
-      {/* Stats Cards */}
-      <div className="relative z-10 px-5 mb-5">
-        <div className="grid grid-cols-3 gap-2.5">
-          {[
-            { icon: Users, value: entries.length, label: "Players", emoji: "👥", color: "#3b82f6" },
-            { icon: Trophy, value: totalRounds, label: "Rounds", emoji: "🎯", color: "#6c3bff" },
-            { icon: Crown, value: maxWins, label: "Best Streak", emoji: "🔥", color: "#ff6d00" },
-          ].map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 + i * 0.08, type: "spring", stiffness: 200, damping: 16 }}
-              className="relative p-3.5 rounded-[1.2rem] bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden"
-            >
-              <div className="text-lg mb-1.5">{stat.emoji}</div>
-              <p className="text-lg font-black text-slate-800 dark:text-white">{stat.value}</p>
-              <p className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                {stat.label}
-              </p>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+
 
       {/* Cartoon Podium */}
       <div className="relative z-10 px-5 mb-6">

@@ -1,13 +1,34 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
+
+const TROLL_IMAGES = Array.from({ length: 6 }, (_, i) => `/results-trolls/R${i + 1}.webp`);
 
 export default function ResultView() {
   const { winner, setWinner, setView, lastGameType } = useGameStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [trollImage] = useState(() => TROLL_IMAGES[Math.floor(Math.random() * TROLL_IMAGES.length)]);
+
+  useEffect(() => {
+    const sounds = [
+      "/sounds/mixkit-trombone.mp3",
+      "/sounds/mixkit-sad-game.mp3",
+      "/sounds/sad-trombone3.mp3",
+      "/sounds/cartoon-sad-party-horn.mp3",
+      "/sounds/meme-end.mp3",
+      "/sounds/ki-kore.mp3",
+      "/sounds/sad-trombone2.mp3",
+      "/sounds/sad-trombone.mp3",
+      "/sounds/emotional-damage.mp3",
+      "/sounds/faaah.mp3",
+    ];
+    const audio = new Audio(sounds[Math.floor(Math.random() * sounds.length)]);
+    audio.volume = 0.5;
+    audio.play().catch(() => {});
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -131,8 +152,8 @@ export default function ResultView() {
 
         .halo {
           position: absolute;
-          width: 320px;
-          height: 320px;
+          width: 420px;
+          height: 420px;
           background: radial-gradient(circle, #FFD016 0%, transparent 70%);
           border-radius: 50%;
           z-index: 0;
@@ -158,11 +179,26 @@ export default function ResultView() {
           0%, 100% { transform: scale(1); opacity: 0.3; }
           50% { transform: scale(1.15); opacity: 0.1; }
         }
+        @keyframes pop-in {
+          0% { opacity: 0; transform: scale(0.3) rotate(-10deg); }
+          60% { transform: scale(1.1) rotate(2deg); }
+          100% { opacity: 1; transform: scale(1) rotate(0deg); }
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) scale(1); }
+          50% { transform: translateY(-12px) scale(1.02); }
+        }
         .animate-slide-up-fade {
           animation: slide-up-fade 0.8s ease-out forwards;
         }
         .animate-pulse-halo {
           animation: pulse-halo 3s ease-in-out infinite;
+        }
+        .animate-pop-in {
+          animation: pop-in 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .animate-float {
+          animation: float 3s ease-in-out infinite;
         }
       `}} />
 
@@ -181,16 +217,18 @@ export default function ResultView() {
       {/* END: NavigationHeader */}
 
       {/* BEGIN: MainContent */}
-      <main className="flex-1 w-full max-w-md flex flex-col items-center px-8 pt-4 pb-12 relative z-10">
+      <main className="flex-1 w-full max-w-md flex flex-col items-center px-8 pt-0 pb-8 relative z-10">
         {/* BEGIN: CharacterIllustration */}
-        <div className="relative w-full aspect-square max-w-[280px] flex items-center justify-center mb-8" data-purpose="character-container">
+        <div className="relative w-full aspect-square max-w-[400px] flex items-center justify-center mb-2" data-purpose="character-container">
           <div className="halo animate-pulse-halo dark:opacity-20"></div>
-          <img alt="Winning Mascot" className="w-full h-full object-contain relative z-10" src="/logos/whopayLogo.png" />
+          <div className="animate-float w-full h-full">
+            <img alt="Winning Mascot" className="w-full h-full object-contain relative z-10 animate-pop-in" src={trollImage} />
+          </div>
         </div>
         {/* END: CharacterIllustration */}
 
         {/* BEGIN: ResultMessage */}
-        <div className="text-center mb-auto opacity-0 animate-slide-up-fade" data-purpose="result-text-area">
+        <div className="text-center opacity-0 animate-slide-up-fade" data-purpose="result-text-area">
           <h2 className="text-4xl font-extrabold mb-3">{winner || "Someone"} Pays!</h2>
           <p className="text-lg font-semibold text-[#1D2433] dark:text-gray-300 flex items-center justify-center gap-1">
             Better luck next time <span className="text-xl">😅</span>
@@ -199,7 +237,7 @@ export default function ResultView() {
         {/* END: ResultMessage */}
 
         {/* BEGIN: ActionButtons */}
-        <div className="w-full space-y-4 mt-8 z-10" data-purpose="navigation-buttons">
+        <div className="w-full space-y-3 mt-4 z-10" data-purpose="navigation-buttons">
           <button onClick={handleNextRound} className="w-full bg-[#FFD016] hover:bg-[#e6bb12] dark:hover:bg-[#FFD016]/90 text-[#1D2433] font-bold py-4 rounded-2xl text-lg button-shadow btn-interaction transition-colors" data-purpose="new-round-btn">
             New Round
           </button>

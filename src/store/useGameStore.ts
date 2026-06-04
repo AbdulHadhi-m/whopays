@@ -221,12 +221,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
   },
   achievements: [
-    { id: "1", title: "First Roll", desc: "Play your first game", icon: "/icons/First Blood.png", unlocked: false, progress: "0/1" },
-    { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/icons/Lucky One.png", unlocked: false, progress: "0/5" },
-    { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/icons/Wallet Killer.png", unlocked: false, progress: "0/10" },
-    { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/icons/Lucky One.png", unlocked: false, progress: "0/10" },
-    { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/icons/Roast Master.png", unlocked: false, progress: "0/5" },
-    { id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/icons/Group Master.png", unlocked: false, progress: "0/5" }
+    { id: "1", title: "First Roll", desc: "Play your first game", icon: "/achievements/B1.webp", unlocked: false, progress: "0/1" },
+    { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/achievements/B2.webp", unlocked: false, progress: "0/5" },
+    { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/achievements/B3.webp", unlocked: false, progress: "0/10" },
+    { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/achievements/B4.webp", unlocked: false, progress: "0/10" },
+    { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/achievements/B5.webp", unlocked: false, progress: "0/5" },
+    { id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/achievements/B6.webp", unlocked: false, progress: "0/5" }
   ],
 
   // Compute stats & achievements from spinHistory (call after fetchHistory)
@@ -281,14 +281,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       const socialButterfly = uniqueFriends >= 5;
 
       const updatedAchievements: Achievement[] = [
-        { id: "1", title: "First Roll", desc: "Play your first game", icon: "/icons/First Blood.png", unlocked: firstGame, progress: `${totalGames >= 1 ? 1 : 0}/1` },
-        { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/icons/Lucky One.png", unlocked: luckyEscape, progress: `${Math.min(maxStreak, 5)}/5` },
-        { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/icons/Wallet Killer.png", unlocked: bigSpender, progress: `${Math.min(userPaidCount, 10)}/10` },
-        { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/icons/Lucky One.png", unlocked: hotStreak, progress: `${Math.min(maxStreak, 10)}/10` },
-        { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/icons/Roast Master.png", unlocked: socialButterfly, progress: `${Math.min(uniqueFriends, 5)}/5` },
+        { id: "1", title: "First Roll", desc: "Play your first game", icon: "/achievements/B1.webp", unlocked: firstGame, progress: `${totalGames >= 1 ? 1 : 0}/1` },
+        { id: "2", title: "Lucky Escape", desc: "Avoid paying 5 times in a row", icon: "/achievements/B2.webp", unlocked: luckyEscape, progress: `${Math.min(maxStreak, 5)}/5` },
+        { id: "3", title: "Big Spender", desc: "Pay 10 bills", icon: "/achievements/B3.webp", unlocked: bigSpender, progress: `${Math.min(userPaidCount, 10)}/10` },
+        { id: "4", title: "Hot Streak", desc: "Avoid paying 10 games in a row", icon: "/achievements/B4.webp", unlocked: hotStreak, progress: `${Math.min(maxStreak, 10)}/10` },
+        { id: "5", title: "Social Butterfly", desc: "Invite 5 friends", icon: "/achievements/B5.webp", unlocked: socialButterfly, progress: `${Math.min(uniqueFriends, 5)}/5` },
       ];
       const unlockedCount = updatedAchievements.filter((a) => a.unlocked).length;
-      updatedAchievements.push({ id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/icons/Group Master.png", unlocked: unlockedCount >= 5, progress: `${unlockedCount}/5` });
+      updatedAchievements.push({ id: "6", title: "WhoPay Elite", desc: "Earn all other badges", icon: "/achievements/B6.webp", unlocked: unlockedCount >= 5, progress: `${unlockedCount}/5` });
       return {
         userXP: xp,
         userLevel: level,
