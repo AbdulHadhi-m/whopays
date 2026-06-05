@@ -177,6 +177,7 @@ export default function SpinWheel() {
               radiusLineColor="rgba(255,255,255,0.6)"
               radiusLineWidth={2}
               fontSize={13}
+              pointerProps={{ style: { display: "none" } }}
             />
           </div>
         )}

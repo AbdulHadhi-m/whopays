@@ -139,7 +139,7 @@ export default function HomeView() {
               <img
                 alt="WhoPay Mascot"
                 className="w-full h-full object-contain drop-shadow-[0_0_40px_rgba(124,58,237,0.25)]"
-                src="/images/mainpageicon.svg"
+                src="/images/mainpageicon.webp"
               />
             </motion.div>
             <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3/4 h-3 bg-gray-200 dark:bg-gray-800 blur-md rounded-full opacity-50 dark:opacity-60 -z-10 transition-colors"></div>

@@ -30,7 +30,7 @@ export default function Sidebar() {
       
       <div className="flex items-center gap-3 mb-8 pl-2">
           <div className="w-12 h-12 bg-gradient-to-br from-purple-600 to-blue-600 dark:from-purple-700 dark:to-blue-700 rounded-2xl flex items-center justify-center shadow-[0_6px_0_#3730a3] border-2 border-indigo-800 rotate-[-5deg] overflow-hidden p-1">
-          <img src="/logos/whopayLogo.png" alt="WhoPay" className="w-full h-full object-contain" />
+          <img src="/images/mainpageicon.webp" alt="WhoPay" className="w-full h-full object-contain scale-150" />
         </div>
         <h1 className="text-[28px] font-black tracking-tighter drop-shadow-sm text-gray-900 dark:text-white">WhoPay</h1>
       </div>

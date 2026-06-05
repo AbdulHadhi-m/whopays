@@ -42,6 +42,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        remember: { label: "Remember Me", type: "hidden" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
@@ -66,6 +67,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           name: user.name,
           image: user.image,
+          rememberMe: credentials.remember === "true",
         }
       },
     }),
@@ -142,6 +144,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.email = user.email
         token.name = user.name
         token.picture = user.image
+        if ((user as { rememberMe?: boolean }).rememberMe === false) {
+          token.maxAge = 60 * 60 * 24
+        }
       }
       // Re-fetch latest user data from DB (catches name updates after profile edit)
       if (token.email && !user) {

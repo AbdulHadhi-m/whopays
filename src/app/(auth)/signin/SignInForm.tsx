@@ -38,7 +38,7 @@ export default function SignInForm() {
     setError(""); setLoading(true)
 
     try {
-      const result = await signIn("credentials", { email, password, redirect: false })
+      const result = await signIn("credentials", { email, password, remember: String(remember), redirect: false })
       if (result?.error) {
         if (result.error === "CredentialsSignin") setError("Invalid email or password")
         else setError(result.error)

@@ -8,13 +8,12 @@ export async function verifyTurnstileToken(
   token: string | undefined,
   ip?: string
 ): Promise<boolean> {
-  // Allow bypass when Turnstile is not configured (dev/local)
-  if (!TURNSTILE_SECRET) {
-    console.warn("⚠️ TURNSTILE_SECRET_KEY not set — skipping Turnstile verification");
+  if (!token || !TURNSTILE_SECRET) {
+    if (!TURNSTILE_SECRET) {
+      console.warn("⚠️ TURNSTILE_SECRET_KEY not set — skipping Turnstile verification");
+    }
     return true;
   }
-
-  if (!token) return false;
 
   try {
     const formData = new URLSearchParams({

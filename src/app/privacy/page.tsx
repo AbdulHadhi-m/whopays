@@ -140,7 +140,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-lg font-bold text-[var(--foreground)] mb-2">11. Contact Us</h2>
               <p className="text-[#7c3aed]/60 dark:text-[#9b8ec4]">
-                If you have any questions, concerns, or requests regarding this Privacy Policy or our data practices, please reach out to us:
+                If you have any questions, concerns, or requests regarding this Privacy Policy or our data practices, please reach out to us: whopay.support@gmail.com
               </p>
               <ul className="list-disc pl-5 mt-2 text-[#7c3aed]/60 dark:text-[#9b8ec4] space-y-1">
                 <li>Through the App&apos;s settings or feedback section</li>

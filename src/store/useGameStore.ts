@@ -1,4 +1,20 @@
 import { create } from "zustand";
+import { soundManager } from "@/components/shared/SoundManager";
+
+const PERSIST_KEY = "whopay-store";
+
+function loadPersisted<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+
+function savePersisted(key: string, data: unknown) {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+}
 
 export interface SpinRecord {
   id: string;
@@ -102,7 +118,7 @@ interface GameState {
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
-  participants: [],
+  participants: loadPersisted<string[]>(`${PERSIST_KEY}.participants`, []),
   isSpinning: false,
   winner: null,
   winnerIndex: null,
@@ -111,12 +127,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   // Navigation & Views
   currentView: "home",
-  setView: (view) => set({ currentView: view }),
+  setView: (view) => set((state) => ({
+    currentView: view,
+    winner: view !== "result" ? null : state.winner,
+    winnerIndex: view !== "result" ? null : state.winnerIndex,
+  })),
   menuOpen: false,
   setMenuOpen: (open) => set({ menuOpen: open }),
 
   // Dark/Light Theme
-  theme: "light",
+  theme: loadPersisted<"light" | "dark">(`${PERSIST_KEY}.theme`, "light"),
   toggleTheme: () => {
     const nextTheme = get().theme === "light" ? "dark" : "light";
     if (typeof window !== "undefined") {
@@ -146,11 +166,18 @@ export const useGameStore = create<GameState>((set, get) => ({
   setDiceMode: (mode) => set({ diceMode: mode }),
 
   // Settings
-  soundEnabled: true,
-  vibrationEnabled: true,
+  soundEnabled: loadPersisted<boolean>(`${PERSIST_KEY}.soundEnabled`, true),
+  vibrationEnabled: loadPersisted<boolean>(`${PERSIST_KEY}.vibrationEnabled`, true),
   notificationsEnabled: true,
-  setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
-  setVibrationEnabled: (enabled) => set({ vibrationEnabled: enabled }),
+  setSoundEnabled: (enabled) => {
+    soundManager.setMute(!enabled);
+    set({ soundEnabled: enabled });
+    savePersisted(`${PERSIST_KEY}.soundEnabled`, enabled);
+  },
+  setVibrationEnabled: (enabled) => {
+    set({ vibrationEnabled: enabled });
+    savePersisted(`${PERSIST_KEY}.vibrationEnabled`, enabled);
+  },
   setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
 
   // Group Management
@@ -161,7 +188,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       set({ activeGroupId: id, participants: group.members });
     }
   },
-  groups: [],
+  groups: loadPersisted<Group[]>(`${PERSIST_KEY}.groups`, []),
   createGroup: (name, members, emoji = "👥") => {
     const newGroup: Group = {
       id: `group-${Date.now()}`,
@@ -172,11 +199,16 @@ export const useGameStore = create<GameState>((set, get) => ({
       totalPaid: 0,
       activity: [],
     };
-    set((state) => ({
-      groups: [...state.groups, newGroup],
-      activeGroupId: newGroup.id,
-      participants: members,
-    }));
+    set((state) => {
+      const nextGroups = [...state.groups, newGroup];
+      savePersisted(`${PERSIST_KEY}.groups`, nextGroups);
+      savePersisted(`${PERSIST_KEY}.participants`, members);
+      return {
+        groups: nextGroups,
+        activeGroupId: newGroup.id,
+        participants: members,
+      };
+    });
   },
 
   deleteGroup: (id) => {
@@ -185,6 +217,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (remaining.length === 0) return state;
       const nextActive = state.activeGroupId === id ? remaining[0].id : state.activeGroupId;
       const activeGroup = remaining.find((g) => g.id === nextActive);
+      savePersisted(`${PERSIST_KEY}.groups`, remaining);
       return {
         groups: remaining,
         activeGroupId: nextActive,
@@ -302,13 +335,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!trimmed) return;
     set((state) => {
       const nextParticipants = [...state.participants, trimmed];
-      // update active group members if matches activeGroupId
       const updatedGroups = state.groups.map((g) => {
         if (g.id === state.activeGroupId) {
           return { ...g, members: nextParticipants };
         }
         return g;
       });
+      savePersisted(`${PERSIST_KEY}.participants`, nextParticipants);
+      savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
       return {
         participants: nextParticipants,
         groups: updatedGroups,
@@ -326,6 +360,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         }
         return g;
       });
+      savePersisted(`${PERSIST_KEY}.participants`, updated);
+      savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
       return {
         participants: updated,
         groups: updatedGroups,
@@ -345,6 +381,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         }
         return g;
       });
+      savePersisted(`${PERSIST_KEY}.participants`, updated);
+      savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
       return {
         participants: updated,
         groups: updatedGroups,
@@ -360,6 +398,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         }
         return g;
       });
+      savePersisted(`${PERSIST_KEY}.participants`, []);
+      savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
       return {
         participants: [],
         groups: updatedGroups,
@@ -550,4 +590,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 }));
+
+// Sync SoundManager mute state with persisted setting
+soundManager.setMute(!loadPersisted<boolean>(`${PERSIST_KEY}.soundEnabled`, true));
 

@@ -12,7 +12,7 @@ import DiceView from "@/components/dashboard/DiceView";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Users, ArrowLeft, Settings,
-  Trophy, History, Share2, LogOut, LogIn, ChevronRight, Pencil, UserPlus, RefreshCw, AlertTriangle, Volume2, VolumeX, Dices, X
+  Trophy, History, Share2, LogOut, LogIn, ChevronRight, Pencil, RefreshCw, AlertTriangle, Volume2, VolumeX, Dices, X
 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import MobileNav from "@/components/layout/MobileNav";
@@ -472,7 +472,41 @@ export default function WhoPayAppRouter() {
 
   const filteredHistory = spinHistory.filter((s) => (s.type || "spin") === historyTab);
 
-  const renderHistoryView = () => (
+  const renderHistoryView = () => {
+    if (!session) {
+      return (
+        <div className="flex-1 flex flex-col bg-[#faf8ff] dark:bg-[#0a0a1a] pb-16 relative">
+          <header className="flex items-center justify-between px-6 py-8">
+            <div className="w-10 h-10" />
+            <div className="flex items-center space-x-2">
+              <h1 className="text-xl md:text-2xl font-bold text-[#3b82f6] tracking-tight">History</h1>
+              <div className="w-3 h-3 rounded-full bg-[#3b82f6] shadow-sm" />
+            </div>
+            <div className="w-10 h-10" />
+          </header>
+          <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+            <div className="w-20 h-20 rounded-full bg-slate-50 dark:bg-[#1a1a3e]/50 border-2 border-dashed border-slate-200 dark:border-[#3b82f6]/20 flex items-center justify-center mb-8">
+              <History size={40} className="text-slate-300 dark:text-white/30" />
+            </div>
+            <h2 className="text-2xl font-extrabold text-slate-800 dark:text-white mb-3">Sign in to view</h2>
+            <p className="text-slate-400 font-medium text-sm max-w-xs mb-8">
+              Your spin history and activity will appear here once you sign in.
+            </p>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => { soundManager.playTick(); router.push("/signin"); }}
+              className="px-10 py-4 bg-[#3b82f6] text-white font-bold rounded-2xl shadow-lg shadow-blue-200 dark:shadow-[#3b82f6]/30 transition-transform flex items-center gap-3"
+            >
+              <LogIn size={20} />
+              <span>Sign in</span>
+            </motion.button>
+          </div>
+          <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-blue-50/50 to-transparent dark:from-[#3b82f6]/5 -z-10 opacity-60 pointer-events-none" />
+        </div>
+      );
+    }
+    return (
     <div className="flex-1 flex flex-col bg-[#faf8ff] dark:bg-[#0a0a1a] pb-16 relative">
       <header className="flex items-center justify-between px-6 py-8">
         <motion.button
@@ -635,6 +669,7 @@ export default function WhoPayAppRouter() {
       <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-blue-50/50 to-transparent dark:from-[#3b82f6]/5 -z-10 opacity-60 pointer-events-none" />
     </div>
   );
+  };
 
   // 10. Leaderboard
   const renderLeaderboardView = () => <LeaderboardView />;
@@ -755,7 +790,6 @@ export default function WhoPayAppRouter() {
               { label: "Edit Profile", icon: Pencil, action: () => setShowEditProfile(true) },
               { label: "My Groups", icon: Users, action: () => setView("group") },
               { label: "History", icon: History, action: () => setView("history") },
-              { label: "Friends", icon: UserPlus, action: () => setView("group") },
               { label: "Achievements", icon: Trophy, action: () => setView("achievements") },
             ].map((item, idx) => (
               <motion.button
@@ -773,11 +807,49 @@ export default function WhoPayAppRouter() {
             ))}
           </div>
 
+        {/* Badges Section */}
+        <section className="px-6 mt-8">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-[#131b2e] dark:text-white uppercase tracking-wider">Badges</h3>
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={() => { soundManager.playTick(); setView("achievements"); }}
+              className="text-xs font-bold text-[#3b82f6] hover:underline"
+            >
+              View all
+            </motion.button>
+          </div>
+          <div className="grid grid-cols-4 gap-3">
+            {achievements.slice(0, 8).map((ach) => (
+              <motion.div
+                key={ach.id}
+                whileHover={{ scale: 1.05 }}
+                className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all ${
+                  ach.unlocked
+                    ? "bg-gradient-to-b from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10 border border-amber-200 dark:border-amber-700/30"
+                    : "bg-slate-50 dark:bg-[#1a1a3e]/50 border border-slate-100 dark:border-white/5 opacity-50"
+                }`}
+              >
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg ${
+                  ach.unlocked ? "" : "grayscale"
+                }`}>
+                  <img src={ach.icon} alt={ach.title} className="w-full h-full object-contain" />
+                </div>
+                <span className={`text-[8px] font-bold text-center leading-tight ${
+                  ach.unlocked ? "text-amber-800 dark:text-amber-200" : "text-slate-400 dark:text-slate-600"
+                }`}>
+                  {ach.title}
+                </span>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
           {session ? (
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => { soundManager.playTick(); signOut({ callbackUrl: "/signin" }); }}
+              onClick={() => { soundManager.playTick(); signOut({ callbackUrl: "/" }); }}
               className="w-full mt-8 flex items-center justify-center gap-2 p-4 text-red-500 font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
             >
               <LogOut size={20} />

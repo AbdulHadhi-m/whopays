@@ -165,7 +165,7 @@ export default function GroupView() {
               transition={{ duration: 0.6, ease: "easeOut" }}
               alt="Group page icon"
               className="w-full h-auto max-w-[420px] object-contain drop-shadow-[0_0_30px_rgba(124,58,237,0.2)]"
-              src="/images/grouptpageicon.png"
+              src="/images/grouptpageicon.webp"
             />
           </div>
         </section>
@@ -185,6 +185,7 @@ export default function GroupView() {
           </div>
 
           {/* Add member form */}
+          {activeGroup && (
           <form onSubmit={handleAddMember} className="flex gap-2 mb-4">
             <input
               type="text"
@@ -201,6 +202,7 @@ export default function GroupView() {
               Add
             </button>
           </form>
+          )}
 
           {/* Member list card */}
           <div className="bg-white dark:bg-[#12122a] rounded-2xl shadow-sm overflow-hidden border border-slate-100 dark:border-slate-800 transition-colors">

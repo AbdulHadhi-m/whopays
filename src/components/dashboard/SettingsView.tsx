@@ -158,10 +158,11 @@ export default function SettingsView() {
   const router = useRouter();
   const { data: session } = useSession();
   const [toast, setToast] = React.useState<string | null>(null);
+const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
+    if (vibrationEnabled && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
     setTimeout(() => setToast(null), 2000);
   };
 
@@ -195,11 +196,11 @@ export default function SettingsView() {
             label="Edit Profile"
             onClick={() => { soundManager.playTick(); setView("profile"); }}
           />
-          <NavRow
+          {/* <NavRow
             icon={<IconLock />}
             label="Change Password"
             onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
-          />
+          /> */}
         </Section>
 
         {/* Preferences */}
@@ -231,11 +232,11 @@ export default function SettingsView() {
               toggleTheme();
             }}
           />
-          <NavRow
+          {/* <NavRow
             icon={<IconBell />}
             label="Notifications"
             onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
-          />
+          /> */}
         </Section>
 
         {/* About */}
@@ -255,15 +256,36 @@ export default function SettingsView() {
         {/* Log Out (only for logged-in users) */}
         {session?.user && (
           <button
-            onClick={() => {
-              soundManager.playTick();
-              signOut({ callbackUrl: "/signin" });
-            }}
+            onClick={() => { soundManager.playTick(); setShowLogoutConfirm(true); }}
             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl border-2 border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-500/5 text-red-500 dark:text-red-400 font-bold text-base hover:bg-red-100 dark:hover:bg-red-500/10 active:scale-[0.98] transition-all"
           >
             <IconLogOut />
             Log Out
           </button>
+        )}
+
+        {/* Logout Confirmation Modal */}
+        {showLogoutConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+            <div className="bg-white dark:bg-[#12122a] rounded-2xl p-6 mx-4 max-w-sm w-full shadow-2xl border border-slate-100 dark:border-slate-800">
+              <h3 className="text-lg font-extrabold text-slate-800 dark:text-white mb-2">Log out</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Are you sure you want to log out?</p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowLogoutConfirm(false)}
+                  className="flex-1 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-white/5 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => { signOut({ callbackUrl: "/" }); }}
+                  className="flex-1 py-3 rounded-xl bg-red-500 text-white font-bold text-sm hover:bg-red-600 transition-all"
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
 
