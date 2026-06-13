@@ -18,7 +18,10 @@ const FUN_CAPTIONS = [
 ];
 
 export default function ResultModal() {
-  const { winner, setWinner, setView, lastGameType } = useGameStore();
+  const winner = useGameStore(s => s.winner);
+  const setWinner = useGameStore(s => s.setWinner);
+  const setView = useGameStore(s => s.setView);
+  const lastGameType = useGameStore(s => s.lastGameType);
 
   useEffect(() => {
     if (winner) triggerConfetti();

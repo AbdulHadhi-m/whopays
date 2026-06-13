@@ -113,16 +113,17 @@ export async function checkRateLimit(
     });
 
     if (count >= config.max) {
-      const oldest = await collection
-        .find({ key })
+      const withinWindow = await collection
+        .find({ key, createdAt: { $gte: new Date(now - config.window) } })
         .sort({ createdAt: 1 })
+        .skip(Math.max(0, count - config.max))
         .limit(1)
         .toArray();
 
-      const retryAfter = oldest[0]
-        ? Math.ceil(
-            (oldest[0].createdAt.getTime() + config.window - now) / 1000
-          )
+      const retryAfter = withinWindow[0]
+        ? Math.max(1, Math.ceil(
+            (withinWindow[0].createdAt.getTime() + config.window - now) / 1000
+          ))
         : Math.ceil(config.window / 1000);
 
       // Log rate-limit hit for security monitoring
@@ -177,13 +178,14 @@ export async function checkProgressiveRateLimit(
 
   if (count >= config.max) {
     logRateLimitHit(action, ip, identifier).catch(() => {});
-    const oldest = await collection
-      .find({ key: mainKey })
+    const withinWindow = await collection
+      .find({ key: mainKey, createdAt: { $gte: new Date(now - config.window) } })
       .sort({ createdAt: 1 })
+      .skip(Math.max(0, count - config.max))
       .limit(1)
       .toArray();
-    const retryAfter = oldest[0]
-      ? Math.ceil((oldest[0].createdAt.getTime() + config.window - now) / 1000)
+    const retryAfter = withinWindow[0]
+      ? Math.max(1, Math.ceil((withinWindow[0].createdAt.getTime() + config.window - now) / 1000))
       : Math.ceil(config.window / 1000);
     return { allowed: false, retryAfter, delayMs: 0 };
   }

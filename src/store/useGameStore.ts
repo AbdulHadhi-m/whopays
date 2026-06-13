@@ -16,6 +16,18 @@ function savePersisted(key: string, data: unknown) {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
 }
 
+function deduplicateGroupIds(groups: Group[]): Group[] {
+  const seen = new Map<string, number>();
+  return groups.map((g) => {
+    if (!seen.has(g.id)) {
+      seen.set(g.id, 1);
+      return g;
+    }
+    seen.set(g.id, seen.get(g.id)! + 1);
+    return { ...g, id: `${g.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
+  });
+}
+
 async function apiPatchGroup(id: string, updates: Record<string, unknown>) {
   try {
     const res = await fetch(`/api/groups/${encodeURIComponent(id)}`, {
@@ -225,11 +237,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ syncMode: mode });
   },
   loadServerGroups: (groups) => {
-    savePersisted(`${PERSIST_KEY}.groups`, groups);
+    const deduped = deduplicateGroupIds(groups);
+    savePersisted(`${PERSIST_KEY}.groups`, deduped);
     set({
-      groups,
-      activeGroupId: groups[0]?.id || "",
-      participants: groups[0]?.members || [],
+      groups: deduped,
+      activeGroupId: deduped[0]?.id || "",
+      participants: deduped[0]?.members || [],
     });
   },
   clearLocalGroups: () => {
@@ -245,10 +258,10 @@ export const useGameStore = create<GameState>((set, get) => ({
       set({ activeGroupId: id, participants: group.members });
     }
   },
-  groups: loadPersisted<Group[]>(`${PERSIST_KEY}.groups`, []),
+  groups: deduplicateGroupIds(loadPersisted<Group[]>(`${PERSIST_KEY}.groups`, [])),
   createGroup: (name, members, emoji = "party") => {
     const newGroup: Group = {
-      id: `group-${Date.now()}`,
+      id: `group-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       name,
       emoji,
       members,

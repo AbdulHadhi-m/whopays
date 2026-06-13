@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { signIn } from "next-auth/react"
 import { Loader2, CheckCircle, ArrowLeft, Mail } from "lucide-react"
+import Turnstile from "@/components/Turnstile"
 
 export default function VerifyEmailForm() {
   const router = useRouter()
@@ -15,6 +16,7 @@ export default function VerifyEmailForm() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
   const [verified, setVerified] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>(undefined)
   const otpRefs: (HTMLInputElement | null)[] = []
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export default function VerifyEmailForm() {
       const res = await fetch("/api/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, purpose: "verification" }),
+        body: JSON.stringify({ email, purpose: "verification", turnstileToken }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error || "Failed to resend"); return }
@@ -130,6 +132,8 @@ export default function VerifyEmailForm() {
               className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-700 text-white font-bold rounded-xl hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
               {verifying ? <><Loader2 size={18} className="animate-spin" /> Verifying...</> : "Verify email"}
             </button>
+
+            <Turnstile onToken={setTurnstileToken} />
 
             <button type="button" onClick={handleResend} disabled={sending}
               className="w-full py-2.5 text-blue-600 hover:text-blue-700 text-sm font-medium transition-colors disabled:opacity-50">
