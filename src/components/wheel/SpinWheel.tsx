@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, memo } from "react";
 import dynamic from "next/dynamic";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
@@ -23,14 +23,12 @@ const SEGMENT_COLORS = [
   { bg: "#f44336", text: "#ffffff" }, // red
 ];
 
-export default function SpinWheel() {
-  const {
-    participants,
-    isSpinning,
-    winnerIndex,
-    setSpinning,
-    setWinner,
-  } = useGameStore();
+const SpinWheel = memo(function SpinWheel() {
+  const participants = useGameStore(s => s.participants);
+  const isSpinning = useGameStore(s => s.isSpinning);
+  const winnerIndex = useGameStore(s => s.winnerIndex);
+  const setSpinning = useGameStore(s => s.setSpinning);
+  const setWinner = useGameStore(s => s.setWinner);
 
   const [mounted, setMounted] = useState(false);
   const [wheelIndex, setWheelIndex] = useState(0);
@@ -195,4 +193,6 @@ export default function SpinWheel() {
       />
     </div>
   );
-}
+});
+
+export default SpinWheel;

@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     const db = client.db();
-    const id = body.id || `group-${Date.now()}`;
+    const id = body.id || `group-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
     const doc = {
       _id: id,

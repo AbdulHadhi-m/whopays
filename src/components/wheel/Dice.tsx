@@ -67,16 +67,14 @@ const getFaceRotation = (val: number, spinCount: number) => {
 };
 
 export default function Dice() {
-  const {
-    participants,
-    isSpinning,
-    setSpinning,
-    setWinner,
-    triggerDiceRoll,
-    diceMode,
-    setDiceMode,
-    setView
-  } = useGameStore();
+  const participants = useGameStore(s => s.participants);
+  const isSpinning = useGameStore(s => s.isSpinning);
+  const setSpinning = useGameStore(s => s.setSpinning);
+  const setWinner = useGameStore(s => s.setWinner);
+  const triggerDiceRoll = useGameStore(s => s.triggerDiceRoll);
+  const diceMode = useGameStore(s => s.diceMode);
+  const setDiceMode = useGameStore(s => s.setDiceMode);
+  const setView = useGameStore(s => s.setView);
 
   const [rolling, setRolling] = useState(false);
   const [face1, setFace1] = useState(1);
