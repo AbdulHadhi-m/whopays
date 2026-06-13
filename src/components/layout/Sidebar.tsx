@@ -2,18 +2,21 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { Home, Users, Dices, Trophy, History, Settings, User, Medal, Moon, Sun, LogIn, LogOut, UserPlus } from "lucide-react";
-import { useGameStore } from "@/store/useGameStore";
+import { useGameStore, type AppView } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { AVATAR_EMOJI_MAP, AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP } from "@/constants";
+import { AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP, getAvatarImageUrl } from "@/constants";
 
 export default function Sidebar() {
-  const { currentView, setView, theme, toggleTheme } = useGameStore();
+  const currentView = useGameStore(s => s.currentView);
+  const setView = useGameStore(s => s.setView);
+  const theme = useGameStore(s => s.theme);
+  const toggleTheme = useGameStore(s => s.toggleTheme);
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const links = [
+  const links: { icon: React.ReactNode; label: string; view: AppView }[] = [
     { icon: <Home size={22} strokeWidth={2.5} />, label: "Home", view: "home" },
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Spin Wheel", view: "spin" },
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Roll Dice", view: "dice" },
@@ -64,20 +67,23 @@ export default function Sidebar() {
           <div className="h-10 rounded-xl bg-gray-200 dark:bg-white/10 animate-pulse" />
         ) : status === "authenticated" ? (
           (() => {
-            const avatarStyleId = (session?.user as Record<string, unknown>)?.avatarStyle as string | undefined;
-            const defaultId = "purple-blue";
-            const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP[defaultId];
-            const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP[defaultId];
-            const emoji = AVATAR_EMOJI_MAP[avatarStyleId || ""] || AVATAR_EMOJI_MAP[defaultId];
+            const avatarStyleId = session?.user?.avatarStyle;
+            const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP["purple-blue"];
+            const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP["purple-blue"];
             return (
             <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-gray-100 dark:bg-white/5">
               <div className="flex items-center gap-2 min-w-0">
-                {session?.user?.image ? (
+                {avatarStyleId ? (
+                  <div className="w-8 h-8 rounded-full overflow-hidden"
+                    style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
+                    <img src={getAvatarImageUrl(avatarStyleId)} alt="" className="w-full h-full object-cover" />
+                  </div>
+                ) : session?.user?.image ? (
                   <img src={session.user.image} alt="" className="w-8 h-8 rounded-full object-cover" />
                 ) : (
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs"
+                  <div className="w-8 h-8 rounded-full overflow-hidden"
                     style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
-                    <span className="text-xs leading-none">{emoji}</span>
+                    <img src={getAvatarImageUrl(avatarStyleId)} alt="" className="w-full h-full object-cover" />
                   </div>
                 )}
                 <span className="text-sm font-semibold truncate text-gray-900 dark:text-white">

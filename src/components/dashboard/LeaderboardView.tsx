@@ -7,7 +7,6 @@ import {
   Trophy,
   Sparkles,
   Share2,
-  Users,
   Crown,
   Star,
   Medal,
@@ -77,7 +76,8 @@ const CUTE_COLORS = [
 const defaultEmojis = ["😎", "🌟", "🎉", "🔥", "💫", "👆", "🧁", "🦄", "🪐", "✨"];
 
 export default function LeaderboardView() {
-  const { setView } = useGameStore();
+  const setView = useGameStore(s => s.setView);
+  const spinHistory = useGameStore(s => s.spinHistory);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [totalRounds, setTotalRounds] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -87,23 +87,42 @@ export default function LeaderboardView() {
       try {
         const res = await fetch("/api/leaderboard");
         const data: LeaderboardApiResponse = await res.json();
-        const ranked = data.entries.map((e, i) => ({
+        if (data.entries && data.entries.length > 0) {
+          const ranked = data.entries.map((e, i) => ({
+            rank: i + 1,
+            name: e.name,
+            wins: e.wins,
+            emoji: defaultEmojis[i % defaultEmojis.length],
+            isYou: false,
+          }));
+          setEntries(ranked);
+          setTotalRounds(data.totalRounds);
+          setLoading(false);
+          return;
+        }
+      } catch {}
+
+      // Fallback: compute from local spinHistory (guest users)
+      const winCounts: Record<string, number> = {};
+      for (const s of spinHistory) {
+        winCounts[s.winner] = (winCounts[s.winner] || 0) + 1;
+      }
+      const localEntries = Object.entries(winCounts)
+        .map(([name, wins]) => ({ name, wins }))
+        .sort((a, b) => b.wins - a.wins)
+        .map((e, i) => ({
           rank: i + 1,
           name: e.name,
           wins: e.wins,
           emoji: defaultEmojis[i % defaultEmojis.length],
           isYou: false,
         }));
-        setEntries(ranked);
-        setTotalRounds(data.totalRounds);
-      } catch {
-        setEntries([]);
-      } finally {
-        setLoading(false);
-      }
+      setEntries(localEntries);
+      setTotalRounds(spinHistory.length);
+      setLoading(false);
     };
     fetchLeaderboard();
-  }, []);
+  }, [spinHistory]);
 
   const top3 = entries.slice(0, 3);
   const rest = entries.slice(3);

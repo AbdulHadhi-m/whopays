@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import clientPromise, { getMockDb } from "@/lib/mongodb";
 import { auth } from "@/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export interface LeaderboardEntry {
   name: string;
@@ -15,9 +16,19 @@ export interface LeaderboardApiResponse {
   error?: string;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   const userEmail = session?.user?.email;
+
+  if (userEmail) {
+    const rateCheck = await checkRateLimit("get-leaderboard", req, userEmail);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: `Too many requests. Try again in ${rateCheck.retryAfter}s` },
+        { status: 429 }
+      );
+    }
+  }
 
   if (!userEmail) {
     return NextResponse.json({ entries: [], totalRounds: 0, success: true });
@@ -26,7 +37,7 @@ export async function GET() {
   try {
     const client = await clientPromise;
     if (client) {
-      const db = client.db("whopay");
+      const db = client.db();
       const pipeline = [
         { $match: { userEmail } },
         {

@@ -9,12 +9,11 @@ class SoundManager {
 
   private initContext() {
     if (!this.ctx && typeof window !== "undefined") {
-      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioContextClass = window.AudioContext;
       if (AudioContextClass) {
         this.ctx = new AudioContextClass();
       }
     }
-    // Resume context if suspended
     if (this.ctx && this.ctx.state === "suspended") {
       this.ctx.resume();
     }

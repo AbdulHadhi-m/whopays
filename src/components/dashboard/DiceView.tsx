@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, startTransition } from "react";
 import { createPortal } from "react-dom";
 import { useGameStore } from "@/store/useGameStore";
 import { useSession } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
 import { motion, AnimatePresence } from "framer-motion";
+import { getGroupVibeImage, getGroupVibeById } from "@/constants";
 import { ArrowLeft, Volume2, VolumeX, Plus, X, Users, Dices } from "lucide-react";
 
 // Helper to render face with participant name
@@ -81,22 +82,20 @@ const getInitialFaces = (list: string[]) => {
 };
 
 export default function DiceView() {
-  const {
-    participants,
-    addParticipant,
-    removeParticipant,
-    isSpinning,
-    setSpinning,
-    setWinner,
-    triggerDiceRoll,
-    diceMode,
-    soundEnabled,
-    setSoundEnabled,
-    setView,
-    activeGroupId,
-    groups,
-    setActiveGroupId,
-  } = useGameStore();
+  const participants = useGameStore(s => s.participants);
+  const addParticipant = useGameStore(s => s.addParticipant);
+  const removeParticipant = useGameStore(s => s.removeParticipant);
+  const isSpinning = useGameStore(s => s.isSpinning);
+  const setSpinning = useGameStore(s => s.setSpinning);
+  const setWinner = useGameStore(s => s.setWinner);
+  const triggerDiceRoll = useGameStore(s => s.triggerDiceRoll);
+  const diceMode = useGameStore(s => s.diceMode);
+  const soundEnabled = useGameStore(s => s.soundEnabled);
+  const setSoundEnabled = useGameStore(s => s.setSoundEnabled);
+  const setView = useGameStore(s => s.setView);
+  const activeGroupId = useGameStore(s => s.activeGroupId);
+  const groups = useGameStore(s => s.groups);
+  const setActiveGroupId = useGameStore(s => s.setActiveGroupId);
 
   const { data: session } = useSession();
 
@@ -117,9 +116,10 @@ export default function DiceView() {
 
   const tickRef = useRef<number | null>(null);
 
-  // Synchronize face names dynamically as participants are added or removed
   useEffect(() => {
-    queueMicrotask(() => setFaceNames(getInitialFaces(participants)));
+    if (participants.length > 0) {
+      startTransition(() => setFaceNames(getInitialFaces(participants)));
+    }
   }, [participants]);
 
   // Clean up on unmount
@@ -228,7 +228,7 @@ export default function DiceView() {
     }, rollDuration + 60);
   };
 
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || { name: "No Group", emoji: "👥", members: participants };
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || { name: "No Group", emoji: "party", members: participants };
   const disabled = rolling || isSpinning || participants.length < 2;
 
   return (
@@ -432,7 +432,18 @@ export default function DiceView() {
             }}
             className="px-4 py-2 rounded-full bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer select-none hover:scale-[1.03] active:scale-[0.97] transition-all"
           >
-            <span>👥 {activeGroup.name}</span>
+            {(() => {
+              const vibeImg = getGroupVibeImage(activeGroup.emoji);
+              const vibe = getGroupVibeById ? getGroupVibeById(activeGroup.emoji) : undefined;
+              return vibeImg ? (
+                <div className="w-5 h-5 rounded-full overflow-hidden flex-shrink-0" style={{ background: `linear-gradient(135deg, ${vibe?.fromColor || "#a855f7"}, ${vibe?.toColor || "#3b82f6"})` }}>
+                  <img src={vibeImg} alt="" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <span>👥</span>
+              );
+            })()}
+            <span>{activeGroup.name}</span>
             <span className="text-[9px] text-black/50 dark:text-white/50 flex items-center gap-1">({participants.length}) <svg className={`w-4 h-4 transition-transform duration-300 ease-in-out ${showGroupPicker ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/></svg></span>
           </div>
           {showGroupPicker && groups.length > 0 && typeof document !== "undefined" && createPortal(
@@ -456,7 +467,17 @@ export default function DiceView() {
                       g.id === activeGroupId ? "bg-blue-50 dark:bg-blue-900/20" : ""
                     }`}
                   >
-                    <span className="text-lg">{g.emoji}</span>
+                    {(() => {
+                      const vibeImg = getGroupVibeImage(g.emoji);
+                      const vibe = getGroupVibeById(g.emoji);
+                      return vibeImg ? (
+                        <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0" style={{ background: `linear-gradient(135deg, ${vibe?.fromColor || "#a855f7"}, ${vibe?.toColor || "#3b82f6"})` }}>
+                          <img src={vibeImg} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <span className="text-lg">{g.emoji}</span>
+                      );
+                    })()}
                     <div className="flex-1 min-w-0">
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{g.name}</span>
                       <span className="text-[10px] text-slate-400">{g.members.length} members</span>

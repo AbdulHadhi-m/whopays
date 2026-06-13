@@ -30,7 +30,7 @@ const otp = z
   .length(6, "OTP must be a 6-digit code")
   .regex(/^\d{6}$/, "OTP must be a 6-digit code");
 
-const turnstileToken = z.string().optional();
+const turnstileToken = z.string().min(1, "Security check required");
 
 // ── Schemas ──────────────────────────────────────────────────────────────
 

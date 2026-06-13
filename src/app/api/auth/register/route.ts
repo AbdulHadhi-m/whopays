@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const normalizedEmail = email.toLowerCase().trim()
 
     // 3. Rate limit (IP + email)
-    const rateCheck = await checkRateLimit("register", undefined, normalizedEmail)
+    const rateCheck = await checkRateLimit("register", request, normalizedEmail)
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many attempts. Try again in ${rateCheck.retryAfter}s` },
@@ -99,6 +99,9 @@ export async function POST(request: Request) {
     // 5. Send OTP via email
     const result = await sendOtpEmail(normalizedEmail, otp, "verification")
     if (!result.success) {
+      await db.collection("verification_tokens").deleteMany({
+        identifier: normalizedEmail,
+      })
       return NextResponse.json(
         { error: result.error || "Failed to send email" },
         { status: 500 }

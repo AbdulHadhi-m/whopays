@@ -8,7 +8,10 @@ import { soundManager } from "@/components/shared/SoundManager";
 const TROLL_IMAGES = Array.from({ length: 6 }, (_, i) => `/results-trolls/R${i + 1}.webp`);
 
 export default function ResultView() {
-  const { winner, setWinner, setView, lastGameType } = useGameStore();
+  const winner = useGameStore(s => s.winner);
+  const setWinner = useGameStore(s => s.setWinner);
+  const setView = useGameStore(s => s.setView);
+  const lastGameType = useGameStore(s => s.lastGameType);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [trollImage] = useState(() => TROLL_IMAGES[Math.floor(Math.random() * TROLL_IMAGES.length)]);
 
@@ -95,7 +98,9 @@ export default function ResultView() {
       }
     };
 
+    let running = true;
     const animate = () => {
+      if (!running) return;
       ctx!.clearRect(0, 0, canvas!.width, canvas!.height);
       particles = particles.filter((p) => p.opacity > 0);
       particles.forEach((p) => {
@@ -115,9 +120,11 @@ export default function ResultView() {
     }, 300);
 
     return () => {
+      running = false;
       window.removeEventListener("resize", resize);
       clearTimeout(timeoutId);
       cancelAnimationFrame(animationFrameId);
+      particles = [];
     };
   }, []);
 

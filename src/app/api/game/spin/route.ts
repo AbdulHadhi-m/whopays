@@ -5,7 +5,7 @@ import { gameParticipantsSchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 // GET: Fetch current user's recent spins (limit to 10)
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   const userEmail = session?.user?.email;
 
@@ -14,10 +14,18 @@ export async function GET() {
     return NextResponse.json({ history: [], success: true });
   }
 
+  const rateCheck = await checkRateLimit("get-history", req, userEmail);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: `Too many requests. Try again in ${rateCheck.retryAfter}s` },
+      { status: 429 }
+    );
+  }
+
   try {
-    const client = await clientPromise;
+      const client = await clientPromise;
     if (client) {
-      const db = client.db("whopay");
+      const db = client.db();
       const spins = await db
         .collection("spins")
         .find({ userEmail })
@@ -145,7 +153,7 @@ export async function POST(req: NextRequest) {
     try {
       const client = await clientPromise;
       if (client) {
-        const db = client.db("whopay");
+      const db = client.db();
         const result = await db.collection("spins").insertOne(spinData);
         return NextResponse.json({
           id: result.insertedId.toString(),

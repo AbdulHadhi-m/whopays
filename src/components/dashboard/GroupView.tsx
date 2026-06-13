@@ -4,6 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
+import { getGroupVibeImage, getGroupVibeById } from "@/constants";
 
 const AVATAR_COLORS = [
   "#ff4081", "#2979ff", "#00c853", "#ff6d00",
@@ -23,7 +24,14 @@ const MEMBER_STYLES = `
 `;
 
 export default function GroupView() {
-  const { setView, groups, activeGroupId, setActiveGroupId, deleteGroup, addParticipant, removeParticipant, editParticipant } = useGameStore();
+  const setView = useGameStore(s => s.setView);
+  const groups = useGameStore(s => s.groups);
+  const activeGroupId = useGameStore(s => s.activeGroupId);
+  const setActiveGroupId = useGameStore(s => s.setActiveGroupId);
+  const deleteGroup = useGameStore(s => s.deleteGroup);
+  const addParticipant = useGameStore(s => s.addParticipant);
+  const removeParticipant = useGameStore(s => s.removeParticipant);
+  const editParticipant = useGameStore(s => s.editParticipant);
   const [showGroups, setShowGroups] = React.useState(false);
   const [newMemberName, setNewMemberName] = React.useState("");
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
@@ -121,7 +129,17 @@ export default function GroupView() {
                   onClick={() => { soundManager.playTick(); setActiveGroupId(g.id); setShowGroups(false); }}
                   className="flex items-center gap-3 flex-1 text-left"
                 >
-                  <span className="text-xl">{g.emoji}</span>
+                  {(() => {
+                    const vibeImg = getGroupVibeImage(g.emoji);
+                    const vibe = getGroupVibeById(g.emoji);
+                    return vibeImg ? (
+                      <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0" style={{ background: `linear-gradient(135deg, ${vibe?.fromColor || "#a855f7"}, ${vibe?.toColor || "#3b82f6"})` }}>
+                        <img src={vibeImg} alt="" className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <span className="text-xl">{g.emoji}</span>
+                    );
+                  })()}
                   <div className="flex-1">
                     <span className="font-bold text-sm text-slate-900 dark:text-white">{g.name}</span>
                     <span className="text-xs text-slate-400 ml-2">{g.members.length} members</span>

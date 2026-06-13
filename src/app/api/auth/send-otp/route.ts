@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     // 3. Rate limiting
-    const rateCheck = await checkRateLimit("send-otp", undefined, normalizedEmail)
+    const rateCheck = await checkRateLimit("send-otp", request, normalizedEmail)
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many attempts. Try again in ${rateCheck.retryAfter}s` },
