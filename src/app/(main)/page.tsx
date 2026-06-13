@@ -1,10 +1,10 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, startTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { useGameStore } from "@/store/useGameStore";
+import { useGameStore, type AppView } from "@/store/useGameStore";
 import { useSession, signOut } from "next-auth/react";
 import { soundManager } from "@/components/shared/SoundManager";
 import SpinWheel from "@/components/wheel/SpinWheel";
@@ -22,7 +22,8 @@ import GroupView from "@/components/dashboard/GroupView";
 import SettingsView from "@/components/dashboard/SettingsView";
 import LeaderboardView from "@/components/dashboard/LeaderboardView";
 import EditProfileModal from "@/components/profile/EditProfileModal";
-import { AVATAR_EMOJI_MAP, AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP } from "@/constants";
+import GroupSync from "@/components/GroupSync";
+import { AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP, getAvatarImageUrl, GROUP_VIBES, getGroupVibeImageUrl, getGroupVibeImage, getGroupVibeById } from "@/constants";
 
 // AVATAR COLORS FOR GROUP SCREEN AND OTHERS
 const AVATAR_COLORS = [
@@ -31,35 +32,33 @@ const AVATAR_COLORS = [
 ];
 
 export default function WhoPayAppRouter() {
-  const {
-    participants,
-    addParticipant,
-    removeParticipant,
-    editParticipant,
-    isSpinning,
-    triggerSpin,
-    winner,
-    currentView,
-    setView,
-    groups,
-    activeGroupId,
-    setActiveGroupId,
-    createGroup,
-    joinGroup,
-    achievements,
-    vibrationEnabled,
-    spinHistory,
-    fetchHistory,
-    soundEnabled,
-    setSoundEnabled,
-  } = useGameStore();
+  const participants = useGameStore(s => s.participants);
+  const addParticipant = useGameStore(s => s.addParticipant);
+  const removeParticipant = useGameStore(s => s.removeParticipant);
+  const editParticipant = useGameStore(s => s.editParticipant);
+  const isSpinning = useGameStore(s => s.isSpinning);
+  const triggerSpin = useGameStore(s => s.triggerSpin);
+  const winner = useGameStore(s => s.winner);
+  const currentView = useGameStore(s => s.currentView);
+  const setView = useGameStore(s => s.setView);
+  const groups = useGameStore(s => s.groups);
+  const activeGroupId = useGameStore(s => s.activeGroupId);
+  const setActiveGroupId = useGameStore(s => s.setActiveGroupId);
+  const createGroup = useGameStore(s => s.createGroup);
+  const joinGroup = useGameStore(s => s.joinGroup);
+  const achievements = useGameStore(s => s.achievements);
+  const vibrationEnabled = useGameStore(s => s.vibrationEnabled);
+  const spinHistory = useGameStore(s => s.spinHistory);
+  const fetchHistory = useGameStore(s => s.fetchHistory);
+  const soundEnabled = useGameStore(s => s.soundEnabled);
+  const setSoundEnabled = useGameStore(s => s.setSoundEnabled);
 
   const [newPlayerName, setNewPlayerName] = useState("SnackBoss");
   const [inviteCodeInput, setInviteCodeInput] = useState(["", "", "", "", "", ""]);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupMembers, setNewGroupMembers] = useState<string[]>([]);
-  const [vibeSelected, setVibeSelected] = useState("🎉");
-  const { data: session, update } = useSession();
+  const [vibeSelected, setVibeSelected] = useState("party");
+  const { data: session } = useSession();
   const router = useRouter();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -108,7 +107,7 @@ export default function WhoPayAppRouter() {
   const activeGroup = groups.find((g) => g.id === activeGroupId) || { id: "", name: "No Group", emoji: "👥", members: participants };
 
   // Render back button header
-  const renderHeader = (title: string, backToView: string = "home") => (
+  const renderHeader = (title: string, backToView: AppView = "home") => (
     <div className="flex items-center justify-between px-4 py-3 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#7c3aed]/20 sticky top-0 z-20">
       <motion.button
         whileHover={{ scale: 1.1 }}
@@ -195,7 +194,18 @@ export default function WhoPayAppRouter() {
             }}
             className="px-4 py-2 rounded-full bg-white dark:bg-[#12122a] border-4 border-slate-100 dark:border-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer select-none hover:scale-[1.03] active:scale-[0.97] transition-all"
           >
-            <span>👥 {activeGroup.name}</span>
+            {(() => {
+              const vibeImg = getGroupVibeImage(activeGroup.emoji);
+              const vibe = getGroupVibeById(activeGroup.emoji);
+              return vibeImg ? (
+                <div className="w-5 h-5 rounded-full overflow-hidden flex-shrink-0" style={{ background: `linear-gradient(135deg, ${vibe?.fromColor || "#a855f7"}, ${vibe?.toColor || "#3b82f6"})` }}>
+                  <img src={vibeImg} alt="" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <span>👥</span>
+              );
+            })()}
+            <span>{activeGroup.name}</span>
             <span className="text-[9px] text-black/50 dark:text-white/50 flex items-center gap-1">({participants.length}) <svg className={`w-4 h-4 transition-transform duration-300 ease-in-out ${showGroupPicker ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/></svg></span>
           </div>
           {showGroupPicker && groups.length > 0 && typeof document !== "undefined" && createPortal(
@@ -219,7 +229,17 @@ export default function WhoPayAppRouter() {
                       g.id === activeGroupId ? "bg-blue-50 dark:bg-blue-900/20" : ""
                     }`}
                   >
-                    <span className="text-lg">{g.emoji}</span>
+                    {(() => {
+                      const vibeImg = getGroupVibeImage(g.emoji);
+                      const vibe = getGroupVibeById(g.emoji);
+                      return vibeImg ? (
+                        <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0" style={{ background: `linear-gradient(135deg, ${vibe?.fromColor || "#a855f7"}, ${vibe?.toColor || "#3b82f6"})` }}>
+                          <img src={vibeImg} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <span className="text-lg">{g.emoji}</span>
+                      );
+                    })()}
                     <div className="flex-1 min-w-0">
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{g.name}</span>
                       <span className="text-[10px] text-slate-400">{g.members.length} members</span>
@@ -450,11 +470,8 @@ export default function WhoPayAppRouter() {
   };
 
   useEffect(() => {
-    queueMicrotask(async () => {
-      setHistoryLoading(true);
-      await fetchHistory();
-      setHistoryLoading(false);
-    });
+    startTransition(() => setHistoryLoading(true));
+    fetchHistory().finally(() => startTransition(() => setHistoryLoading(false)));
   }, [fetchHistory, session]);
 
   const getInitials = (name: string) =>
@@ -676,11 +693,9 @@ export default function WhoPayAppRouter() {
 
   // 11. Profile
   const renderProfileView = () => {
-    const avatarStyleId = (session?.user as Record<string, unknown>)?.avatarStyle as string | undefined;
-    const defaultId = "purple-blue";
-    const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP[defaultId];
-    const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP[defaultId];
-    const avatarEmoji = AVATAR_EMOJI_MAP[avatarStyleId || ""] || AVATAR_EMOJI_MAP[defaultId];
+    const avatarStyleId = session?.user?.avatarStyle;
+    const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP["purple-blue"];
+    const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP["purple-blue"];
 
     return (
       <div className="flex-1 flex flex-col bg-[#faf8ff] dark:bg-[#0a0a1a] pb-16">
@@ -719,12 +734,12 @@ export default function WhoPayAppRouter() {
             <div className="relative mb-4">
               <div className="w-28 h-28 rounded-full border-4 border-white shadow-lg overflow-hidden"
                 style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
-                {session?.user?.image ? (
+                {avatarStyleId ? (
+                  <img alt="Avatar" className="w-full h-full object-cover" src={getAvatarImageUrl(avatarStyleId)} />
+                ) : session?.user?.image ? (
                   <img alt={session.user.name || "SnackBoss"} className="w-full h-full object-cover" src={session.user.image} />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-3xl">
-                    {avatarEmoji}
-                  </div>
+                  <img alt="Avatar" className="w-full h-full object-cover" src={getAvatarImageUrl(avatarStyleId)} />
                 )}
               </div>
               {session && (
@@ -872,7 +887,49 @@ export default function WhoPayAppRouter() {
   };
 
   // 12. Achievements
-  const renderAchievementsView = () => (
+  const renderAchievementsView = () => {
+    if (!session) {
+      return (
+        <div className="flex-1 flex flex-col bg-[#eff6ff] dark:bg-[#0a0a1a] pb-16">
+          <div className="flex items-center justify-between px-4 py-3 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-blue-100 dark:border-[#3b82f6]/20 z-20">
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => { soundManager.playTick(); setView("home"); }}
+              className="w-9 h-9 rounded-xl bg-white/60 dark:bg-[#1a1a3e]/60 backdrop-blur border border-blue-100 dark:border-[#3b82f6]/20 flex items-center justify-center shadow-sm"
+              style={{ color: "var(--foreground)" }}
+            >
+              <ArrowLeft size={16} />
+            </motion.button>
+            <span className="font-black text-sm text-slate-900 dark:text-white">Achievements 🏅</span>
+            <div className="w-9" />
+          </div>
+          <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+            <motion.div
+              animate={{ y: [0, -8, 0], scale: [1, 1.05, 1] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              className="text-6xl mb-6"
+            >
+              🔒
+            </motion.div>
+            <h2 className="text-xl font-black text-slate-800 dark:text-white mb-2">Sign in to unlock</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-8 max-w-xs">
+              Create an account or sign in to track your achievements and compete on the leaderboard.
+            </p>
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => router.push("/signin")}
+              className="px-8 py-3.5 rounded-[1.2rem] bg-gradient-to-r from-blue-500 to-blue-700 text-white font-black text-sm tracking-wider shadow-lg shadow-blue-500/20 border-4 border-blue-800 active:translate-y-[2px] transition-all"
+            >
+              Sign In
+            </motion.button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
     <div className="flex-1 flex flex-col bg-[#eff6ff] dark:bg-[#0a0a1a] pb-16">
       <div className="flex items-center justify-between px-4 py-3 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-blue-100 dark:border-[#3b82f6]/20 sticky top-0 z-20">
         <motion.button
@@ -929,6 +986,7 @@ export default function WhoPayAppRouter() {
       </div>
     </div>
   );
+  };
 
   // 13. Create Group Screen
   const [customMemberInput, setCustomMemberInput] = useState("");
@@ -946,9 +1004,9 @@ export default function WhoPayAppRouter() {
   };
 
   const renderCreateGroupView = () => (
-    <div className="flex-1 flex flex-col bg-[#f5f0ff] dark:bg-[#0a0a1a]">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#f5f0ff] dark:bg-[#0a0a1a]">
       {/* Custom header with black text */}
-      <div className="flex items-center justify-between px-6 py-4 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#7c3aed]/20 sticky top-0 z-20">
+      <div className="flex items-center justify-between px-6 py-4 bg-white/70 dark:bg-[#12122a]/80 backdrop-blur-xl border-b border-[#7c3aed]/20 z-20">
         <motion.button
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
@@ -961,7 +1019,7 @@ export default function WhoPayAppRouter() {
         <div className="w-10" />
       </div>
 
-      <div className="flex-1 p-5 space-y-5 overflow-y-auto">
+      <div className="flex-1 p-5 space-y-5 overflow-y-auto min-h-0">
         {/* Group Name Card */}
         <div className="bg-white dark:bg-[#12122a] rounded-[1.8rem] border-4 border-slate-100 dark:border-slate-800 p-5 space-y-5 shadow-sm">
           <div className="flex flex-col gap-2">
@@ -985,19 +1043,24 @@ export default function WhoPayAppRouter() {
               Group Vibe
             </label>
             <div className="grid grid-cols-5 gap-2 select-none">
-              {["🎉", "🍲", "😎", "🍻", "🍕"].map((vibe) => (
+              {GROUP_VIBES.map((vibe) => (
                 <motion.button
-                  key={vibe}
+                  key={vibe.id}
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => setVibeSelected(vibe)}
-                  className={`p-3.5 rounded-[1.2rem] text-2xl flex items-center justify-center transition-all border-4 ${
-                    vibeSelected === vibe
+                  onClick={() => setVibeSelected(vibe.id)}
+                  className={`relative aspect-square rounded-[1.2rem] overflow-hidden transition-all border-4 flex items-center justify-center ${
+                    vibeSelected === vibe.id
                       ? "bg-blue-50 dark:bg-blue-900/20 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.15)] scale-105"
                       : "bg-white dark:bg-[#1a1a3e] border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700"
                   }`}
+                  style={{ background: `linear-gradient(135deg, ${vibe.fromColor}, ${vibe.toColor})` }}
                 >
-                  {vibe}
+                  <img
+                    src={getGroupVibeImageUrl(vibe.id)}
+                    alt={vibe.label}
+                    className="w-full h-full object-cover"
+                  />
                 </motion.button>
               ))}
             </div>
@@ -1111,7 +1174,7 @@ export default function WhoPayAppRouter() {
             triggerToast("Created new group!");
             setNewGroupMembers([]);
             setNewGroupName("");
-            setVibeSelected("🎉");
+            setVibeSelected("party");
             setView("group");
           }}
           className="w-full py-4 rounded-[1.2rem] bg-blue-600 text-white font-black text-sm uppercase tracking-wider border-4 border-blue-800 shadow-[0_6px_0_#1e40af] active:translate-y-[2px] active:shadow-none hover:-translate-y-[1px] transition-all select-none flex items-center justify-center gap-2"
@@ -1241,6 +1304,7 @@ export default function WhoPayAppRouter() {
 
   return (
     <div className="flex h-screen bg-payspin-bg dark:bg-payspin-dark-bg text-payspin-text dark:text-white font-sans overflow-hidden">
+      <GroupSync />
       <Sidebar />
       <div className="flex-1 flex flex-col relative h-full w-full lg:rounded-l-3xl lg:my-4 lg:mr-4 bg-white/50 dark:bg-[#0a0a1a] shadow-[0_0_40px_rgba(0,0,0,0.05)] overflow-hidden">
         {/* Active Screen content */}

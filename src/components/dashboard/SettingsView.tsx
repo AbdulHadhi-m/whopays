@@ -91,11 +91,7 @@ const IconUser = () => (
   </svg>
 );
 
-const IconLock = () => (
-  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-  </svg>
-);
+
 
 const IconSound = () => (
   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,12 +108,6 @@ const IconVibration = () => (
 const IconMoon = () => (
   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-  </svg>
-);
-
-const IconBell = () => (
-  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
   </svg>
 );
 
@@ -142,29 +132,18 @@ const IconLogOut = () => (
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function SettingsView() {
-  const {
-    setView,
-    theme,
-    toggleTheme,
-    soundEnabled,
-    setSoundEnabled,
-    vibrationEnabled,
-    setVibrationEnabled,
-    notificationsEnabled,
-    setNotificationsEnabled,
-  } = useGameStore();
+  const setView = useGameStore(s => s.setView);
+  const theme = useGameStore(s => s.theme);
+  const toggleTheme = useGameStore(s => s.toggleTheme);
+  const soundEnabled = useGameStore(s => s.soundEnabled);
+  const setSoundEnabled = useGameStore(s => s.setSoundEnabled);
+  const vibrationEnabled = useGameStore(s => s.vibrationEnabled);
+  const setVibrationEnabled = useGameStore(s => s.setVibrationEnabled);
 
   const isDark = theme === "dark";
   const router = useRouter();
   const { data: session } = useSession();
-  const [toast, setToast] = React.useState<string | null>(null);
-const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (vibrationEnabled && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-    setTimeout(() => setToast(null), 2000);
-  };
+  const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
 
   return (
     <div className="flex-1 flex flex-col bg-white dark:bg-[#0a0a1a] text-[#131b2e] dark:text-white font-sans transition-colors duration-300 overflow-hidden">
@@ -196,11 +175,6 @@ const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
             label="Edit Profile"
             onClick={() => { soundManager.playTick(); setView("profile"); }}
           />
-          {/* <NavRow
-            icon={<IconLock />}
-            label="Change Password"
-            onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
-          /> */}
         </Section>
 
         {/* Preferences */}
@@ -232,11 +206,6 @@ const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
               toggleTheme();
             }}
           />
-          {/* <NavRow
-            icon={<IconBell />}
-            label="Notifications"
-            onClick={() => { soundManager.playTick(); showToast("Coming Soon 🔜"); }}
-          /> */}
         </Section>
 
         {/* About */}
@@ -289,12 +258,7 @@ const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
         )}
       </div>
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 font-extrabold text-sm px-6 py-3 rounded-2xl shadow-2xl z-50 animate-bounce">
-          {toast}
-        </div>
-      )}
+
     </div>
   );
 }

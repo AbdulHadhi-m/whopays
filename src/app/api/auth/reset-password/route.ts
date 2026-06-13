@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const normalizedEmail = email.toLowerCase().trim()
 
     // 2. Rate limiting
-    const rateCheck = await checkRateLimit("reset-password", undefined, normalizedEmail)
+    const rateCheck = await checkRateLimit("reset-password", request, normalizedEmail)
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many attempts. Try again in ${rateCheck.retryAfter}s` },

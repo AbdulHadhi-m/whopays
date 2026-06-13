@@ -34,8 +34,8 @@ export async function sendOtpEmail(
   otp: string,
   purpose: "verification" | "reset"
 ): Promise<{ success: boolean; error?: string }> {
-  // Always log the OTP beautifully to the console in development
-  console.log(`
+  if (process.env.NODE_ENV === "development") {
+    console.log(`
 ┌────────────────────────────────────────────────────────┐
 │  🔑 WHOPAY AUTHENTICATION OTP                          │
 ├────────────────────────────────────────────────────────┤
@@ -46,12 +46,15 @@ export async function sendOtpEmail(
 │  Copy and enter this code on the verification page.    │
 └────────────────────────────────────────────────────────┘
 `);
+  }
 
   if (
     !process.env.RESEND_API_KEY ||
     !process.env.RESEND_API_KEY.startsWith("re_")
   ) {
-    console.warn("⚠️ Resend API key is not configured. Falling back to console OTP.");
+    if (process.env.NODE_ENV === "development") {
+      console.warn("⚠️ Resend API key is not configured. Falling back to console OTP.");
+    }
     return { success: true };
   }
 

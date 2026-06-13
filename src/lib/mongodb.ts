@@ -1,7 +1,10 @@
 import { MongoClient } from "mongodb";
 
 const uri = process.env.MONGODB_URI;
-const options = {};
+const options = {
+  connectTimeoutMS: 5000,
+  serverSelectionTimeoutMS: 5000,
+};
 
 let client: MongoClient | null = null;
 let clientPromise: Promise<MongoClient> | null = null;
@@ -49,6 +52,43 @@ if (uri) {
   console.warn(
     "⚠️ WARNING: MONGODB_URI is not defined in your environment variables. Using high-fidelity in-memory mock database fallback."
   );
+}
+
+// ── Index Management ──────────────────────────────────────────────────────────
+
+async function ensureIndexes() {
+  const client = await clientPromise;
+  if (!client) return;
+
+  const db = client.db();
+
+  await Promise.all([
+    db.collection("users").createIndex({ email: 1 }, { unique: true }),
+    db.collection("users").createIndex({ provider: 1 }),
+    db.collection("groups").createIndex({ userId: 1, createdAt: -1 }),
+    db.collection("spins").createIndex({ userEmail: 1, createdAt: -1 }),
+    db.collection("spins").createIndex({ createdAt: -1 }),
+    db.collection("verification_tokens").createIndex({ identifier: 1 }),
+    db.collection("verification_tokens").createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("rate_limits").createIndex({ key: 1, createdAt: 1 }),
+    db.collection("rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("audit_logs").createIndex({ action: 1, createdAt: -1 }),
+  ]);
+
+  console.log("✓ MongoDB indexes ensured");
+}
+
+// Run index creation once after connection
+if (uri) {
+  if (process.env.NODE_ENV === "development") {
+    const existing = global as unknown as { _indexesEnsured?: boolean };
+    if (!existing._indexesEnsured) {
+      existing._indexesEnsured = true;
+      ensureIndexes().catch((err) => console.error("Index creation error:", err));
+    }
+  } else {
+    ensureIndexes().catch((err) => console.error("Index creation error:", err));
+  }
 }
 
 export default clientPromise;

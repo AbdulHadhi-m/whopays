@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, startTransition } from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { History, RefreshCw, AlertCircle } from "lucide-react";
@@ -26,7 +26,8 @@ const AVATAR_COLORS = [
 ];
 
 export default function RecentSpins() {
-  const { spinHistory, fetchHistory } = useGameStore();
+  const spinHistory = useGameStore(s => s.spinHistory);
+  const fetchHistory = useGameStore(s => s.fetchHistory);
   const [activeTab, setActiveTab] = useState<Tab>("spin");
   const [loading, setLoading] = useState(false);
 
@@ -36,8 +37,8 @@ export default function RecentSpins() {
   };
 
   useEffect(() => {
-    queueMicrotask(() => load());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    startTransition(() => setLoading(true));
+    fetchHistory().finally(() => startTransition(() => setLoading(false)));
   }, [fetchHistory]);
 
   const formatTime = (iso: string) => {

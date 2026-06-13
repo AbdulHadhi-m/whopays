@@ -5,13 +5,14 @@ import { MongoDBAdapter } from "@auth/mongodb-adapter"
 import clientPromise from "@/lib/mongodb"
 import bcrypt from "bcryptjs"
 import { verifyOtpHash, MAX_ATTEMPTS } from "@/lib/otp"
+import { checkRateLimit, checkProgressiveRateLimit, incrementFailureStreak, resetFailureStreak } from "@/lib/rate-limit"
 
 if (!clientPromise) {
   throw new Error("MONGODB_URI is required for authentication")
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  trustHost: true,
+  trustHost: process.env.AUTH_TRUST_HOST === "true" || process.env.NODE_ENV !== "production",
   adapter: MongoDBAdapter(clientPromise!),
   session: { strategy: "jwt" },
   cookies: {
@@ -44,11 +45,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
         remember: { label: "Remember Me", type: "hidden" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null
 
         const email = (credentials.email as string).toLowerCase().trim()
         const password = credentials.password as string
+
+        const ip = req?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() || req?.headers?.get("x-real-ip") || "127.0.0.1"
+
+        // Rate limiting with progressive back-off for failed attempts
+        const rateCheck = await checkProgressiveRateLimit("login", email, ip)
+        if (!rateCheck.allowed) return null
+
+        // Apply progressive delay (simulated by a small artificial wait)
+        if (rateCheck.delayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, rateCheck.delayMs))
+        }
 
         const client = await clientPromise
         if (!client) return null
@@ -56,11 +68,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const db = client.db()
         const user = await db.collection("users").findOne({ email, provider: "credentials" })
 
-        if (!user) return null
-        if (!user.emailVerified) return null
+        if (!user || !user.emailVerified) {
+          await incrementFailureStreak("login", email)
+          return null
+        }
 
         const valid = await bcrypt.compare(password, user.password || "")
-        if (!valid) return null
+        if (!valid) {
+          await incrementFailureStreak("login", email)
+          return null
+        }
+
+        // Successful login — reset failure streak
+        await resetFailureStreak("login", email)
 
         return {
           id: user._id.toString(),
@@ -78,11 +98,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         otp: { label: "OTP", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.otp) return null
 
         const email = (credentials.email as string).toLowerCase().trim()
         const otp = credentials.otp as string
+
+        const ip = req?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() || req?.headers?.get("x-real-ip") || "127.0.0.1"
+        const rateCheck = await checkProgressiveRateLimit("email-otp", email, ip)
+        if (!rateCheck.allowed) return null
 
         const client = await clientPromise
         if (!client) return null
@@ -186,7 +210,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.email = token.email as string
         session.user.name = token.name as string
         session.user.image = token.picture as string | null
-        ;(session.user as unknown as Record<string, unknown>).avatarStyle = token.avatarStyle
+        session.user.avatarStyle = token.avatarStyle as string | undefined
       }
       return session
     },

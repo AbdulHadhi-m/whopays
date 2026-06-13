@@ -7,7 +7,8 @@ import { useGameStore } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 
 export default function HomeView() {
-  const { setView, setMenuOpen } = useGameStore();
+  const setView = useGameStore(s => s.setView);
+  const setMenuOpen = useGameStore(s => s.setMenuOpen);
 
   return (
     <div className="flex-1 bg-[#faf8ff] dark:bg-[#0a0a1a] text-gray-900 dark:text-white font-sans overflow-x-hidden flex flex-col h-full relative transition-colors duration-300">

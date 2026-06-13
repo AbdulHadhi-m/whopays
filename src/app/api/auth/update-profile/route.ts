@@ -67,6 +67,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ name: trimmedName, avatarStyle, success: true });
   } catch (err) {
     console.error("Update profile error:", err);
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -16,6 +16,41 @@ function savePersisted(key: string, data: unknown) {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
 }
 
+async function apiPatchGroup(id: string, updates: Record<string, unknown>) {
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) console.error("PATCH group failed:", await res.text());
+  } catch (err) {
+    console.error("PATCH group network error:", err);
+  }
+}
+
+async function apiDeleteGroup(id: string) {
+  try {
+    const res = await fetch(`/api/groups/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) console.error("DELETE group failed:", await res.text());
+  } catch (err) {
+    console.error("DELETE group network error:", err);
+  }
+}
+
+async function apiCreateGroup(group: Group) {
+  try {
+    const res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: group.id, name: group.name, members: group.members, emoji: group.emoji }),
+    });
+    if (!res.ok) console.error("CREATE group failed:", await res.text());
+  } catch (err) {
+    console.error("CREATE group network error:", err);
+  }
+}
+
 export interface SpinRecord {
   id: string;
   participants: string[];
@@ -54,6 +89,8 @@ export interface Achievement {
   progress: string;
 }
 
+export type AppView = "home" | "spin" | "dice" | "dice-modes" | "result" | "group" | "history" | "groups" | "leaderboard" | "settings" | "profile" | "achievements" | "create-group" | "join-group";
+
 interface GameState {
   participants: string[];
   isSpinning: boolean;
@@ -63,8 +100,8 @@ interface GameState {
   spinHistory: SpinRecord[];
   
   // Navigation & Views
-  currentView: string;
-  setView: (view: string) => void;
+  currentView: AppView;
+  setView: (view: AppView) => void;
   menuOpen: boolean;
   setMenuOpen: (open: boolean) => void;
   
@@ -80,10 +117,14 @@ interface GameState {
   // Settings Toggles
   soundEnabled: boolean;
   vibrationEnabled: boolean;
-  notificationsEnabled: boolean;
   setSoundEnabled: (enabled: boolean) => void;
   setVibrationEnabled: (enabled: boolean) => void;
-  setNotificationsEnabled: (enabled: boolean) => void;
+
+  // Sync mode
+  syncMode: "local" | "server";
+  setSyncMode: (mode: "local" | "server") => void;
+  loadServerGroups: (groups: Group[]) => void;
+  clearLocalGroups: () => void;
 
   // Group Management
   groups: Group[];
@@ -168,7 +209,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   // Settings
   soundEnabled: loadPersisted<boolean>(`${PERSIST_KEY}.soundEnabled`, true),
   vibrationEnabled: loadPersisted<boolean>(`${PERSIST_KEY}.vibrationEnabled`, true),
-  notificationsEnabled: true,
   setSoundEnabled: (enabled) => {
     soundManager.setMute(!enabled);
     set({ soundEnabled: enabled });
@@ -178,7 +218,24 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ vibrationEnabled: enabled });
     savePersisted(`${PERSIST_KEY}.vibrationEnabled`, enabled);
   },
-  setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
+
+  // Sync mode
+  syncMode: "local",
+  setSyncMode: (mode) => {
+    set({ syncMode: mode });
+  },
+  loadServerGroups: (groups) => {
+    savePersisted(`${PERSIST_KEY}.groups`, groups);
+    set({
+      groups,
+      activeGroupId: groups[0]?.id || "",
+      participants: groups[0]?.members || [],
+    });
+  },
+  clearLocalGroups: () => {
+    savePersisted(`${PERSIST_KEY}.groups`, []);
+    savePersisted(`${PERSIST_KEY}.participants`, []);
+  },
 
   // Group Management
   activeGroupId: "",
@@ -189,7 +246,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
   groups: loadPersisted<Group[]>(`${PERSIST_KEY}.groups`, []),
-  createGroup: (name, members, emoji = "👥") => {
+  createGroup: (name, members, emoji = "party") => {
     const newGroup: Group = {
       id: `group-${Date.now()}`,
       name,
@@ -203,6 +260,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       const nextGroups = [...state.groups, newGroup];
       savePersisted(`${PERSIST_KEY}.groups`, nextGroups);
       savePersisted(`${PERSIST_KEY}.participants`, members);
+      if (state.syncMode === "server") {
+        apiCreateGroup(newGroup);
+      }
       return {
         groups: nextGroups,
         activeGroupId: newGroup.id,
@@ -218,6 +278,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       const nextActive = state.activeGroupId === id ? remaining[0].id : state.activeGroupId;
       const activeGroup = remaining.find((g) => g.id === nextActive);
       savePersisted(`${PERSIST_KEY}.groups`, remaining);
+      if (state.syncMode === "server") {
+        apiDeleteGroup(id);
+      }
       return {
         groups: remaining,
         activeGroupId: nextActive,
@@ -225,11 +288,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
     });
   },
-  joinGroup: (code) => {
-    const cleanCode = code.trim().toUpperCase();
-    if (cleanCode.length === 6) {
-      return false;
-    }
+  joinGroup: (_code) => {
     return false;
   },
 
@@ -331,7 +390,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   addParticipant: (name) => {
-    const trimmed = name.trim();
+    const trimmed = name.trim().replace(/[<>]/g, "").slice(0, 50);
     if (!trimmed) return;
     set((state) => {
       const nextParticipants = [...state.participants, trimmed];
@@ -343,6 +402,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       });
       savePersisted(`${PERSIST_KEY}.participants`, nextParticipants);
       savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
+      if (state.syncMode === "server" && state.activeGroupId) {
+        apiPatchGroup(state.activeGroupId, { members: nextParticipants });
+      }
       return {
         participants: nextParticipants,
         groups: updatedGroups,
@@ -362,6 +424,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       });
       savePersisted(`${PERSIST_KEY}.participants`, updated);
       savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
+      if (state.syncMode === "server" && state.activeGroupId) {
+        apiPatchGroup(state.activeGroupId, { members: updated });
+      }
       return {
         participants: updated,
         groups: updatedGroups,
@@ -370,7 +435,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   editParticipant: (index, name) => {
-    const trimmed = name.trim();
+    const trimmed = name.trim().replace(/[<>]/g, "").slice(0, 50);
     if (!trimmed) return;
     set((state) => {
       const updated = [...state.participants];
@@ -383,6 +448,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       });
       savePersisted(`${PERSIST_KEY}.participants`, updated);
       savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
+      if (state.syncMode === "server" && state.activeGroupId) {
+        apiPatchGroup(state.activeGroupId, { members: updated });
+      }
       return {
         participants: updated,
         groups: updatedGroups,
@@ -400,6 +468,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       });
       savePersisted(`${PERSIST_KEY}.participants`, []);
       savePersisted(`${PERSIST_KEY}.groups`, updatedGroups);
+      if (state.syncMode === "server" && state.activeGroupId) {
+        apiPatchGroup(state.activeGroupId, { members: [] });
+      }
       return {
         participants: [],
         groups: updatedGroups,
@@ -414,26 +485,43 @@ export const useGameStore = create<GameState>((set, get) => ({
   setWinner: (winner, index, gameType) => {
     set({ winner, winnerIndex: index, lastGameType: gameType ?? null });
     if (winner) {
-      // Add XP to user for finishing a round
-      get().addUserXP(50);
-      
-      // Log to active group activity
-      const { activeGroupId, groups } = get();
-      set({
-        groups: groups.map((g) => {
-          if (g.id === activeGroupId) {
-            const amount = Math.floor(Math.random() * 80) + 15;
-            const newActivity = { name: winner, action: "paid", amount, time: "Just now" };
-            return {
-              ...g,
-              rounds: g.rounds + 1,
-              totalPaid: g.totalPaid + amount,
-              activity: [newActivity, ...g.activity],
-            };
+      const state = get();
+      state.addUserXP(50);
+
+      const record: SpinRecord = {
+        id: `spin-${Date.now()}`,
+        participants: [...state.participants],
+        winner,
+        createdAt: new Date().toISOString(),
+        type: gameType || "spin",
+      };
+
+      const nextHistory = [record, ...state.spinHistory].slice(0, 50);
+      savePersisted(`${PERSIST_KEY}.spinHistory`, nextHistory);
+
+      const updatedGroups = state.groups.map((g) => {
+        if (g.id === state.activeGroupId) {
+          const amount = Math.floor(Math.random() * 80) + 15;
+          const newActivity = { name: winner, action: "paid", amount, time: "Just now" };
+          const updated = {
+            ...g,
+            rounds: g.rounds + 1,
+            totalPaid: g.totalPaid + amount,
+            activity: [newActivity, ...g.activity],
+          };
+          if (state.syncMode === "server" && state.activeGroupId) {
+            apiPatchGroup(state.activeGroupId, {
+              rounds: updated.rounds,
+              totalPaid: updated.totalPaid,
+              activity: updated.activity,
+            });
           }
-          return g;
-        }),
+          return updated;
+        }
+        return g;
       });
+
+      set({ spinHistory: nextHistory, groups: updatedGroups });
     }
   },
 
@@ -442,12 +530,19 @@ export const useGameStore = create<GameState>((set, get) => ({
       const res = await fetch("/api/game/spin");
       if (res.ok) {
         const data = await res.json();
-        set({ spinHistory: data.history || [] });
-        get().computeStats();
+        if (data.history && data.history.length > 0) {
+          set({ spinHistory: data.history });
+          get().computeStats();
+          return;
+        }
       }
     } catch (err) {
       console.error("Failed to fetch spin history:", err);
     }
+    // Fallback to localStorage (guest users)
+    const local = loadPersisted<SpinRecord[]>(`${PERSIST_KEY}.spinHistory`, []);
+    set({ spinHistory: local });
+    get().computeStats();
   },
 
   triggerSpin: async (spinnerName?: string) => {

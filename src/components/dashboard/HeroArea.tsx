@@ -4,7 +4,7 @@ import { soundManager } from "@/components/shared/SoundManager";
 import { Dices, ArrowRight, Star } from "lucide-react";
 
 export default function HeroArea() {
-  const { setView } = useGameStore();
+  const setView = useGameStore(s => s.setView);
 
   return (
     <div className="bg-white dark:bg-payspin-dark-card rounded-[2.5rem] p-8 md:p-10 shadow-[0_12px_40px_-10px_rgba(37,99,235,0.15)] border-4 border-white dark:border-payspin-dark-card flex flex-col md:flex-row items-center justify-between relative overflow-hidden mb-8">

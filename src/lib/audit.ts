@@ -6,7 +6,8 @@ export type AuditAction =
   | "password_reset"
   | "email_verified"
   | "profile_update"
-  | "logout";
+  | "logout"
+  | "rate_limited";
 
 interface AuditEntry {
   action: AuditAction;

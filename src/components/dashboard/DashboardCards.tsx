@@ -1,21 +1,11 @@
 import { motion } from "framer-motion";
-import { useGameStore } from "@/store/useGameStore";
+import { useGameStore, type AppView } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 
 export default function DashboardCards() {
-  const { setView } = useGameStore();
+  const setView = useGameStore(s => s.setView);
 
-  const cards = [
-    {
-      title: "How It Works",
-      desc: "It's as easy as 1-2-3!",
-      icon: "💡",
-      color: "bg-[#22c55e]",
-      borderColor: "border-[#16a34a]",
-      shadow: "shadow-[0_8px_0_#16a34a]",
-      view: "how-it-works",
-      details: ["Add your friends to a group", "Spin the wheel or roll the dice", "Whoever lands on, pays the bill!"]
-    },
+  const cards: { title: string; desc: string; icon: string; color: string; borderColor: string; shadow: string; view: AppView; details: string[] }[] = [
     {
       title: "Create Group",
       desc: "Create a New Group",

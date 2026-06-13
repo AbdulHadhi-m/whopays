@@ -3,18 +3,23 @@
 
 import { Home, Users, PlusCircle, History, Menu, X, Dices, Trophy, Settings, User, Medal, Moon, Sun, LogIn, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useGameStore } from "@/store/useGameStore";
+import { useGameStore, type AppView } from "@/store/useGameStore";
 import { soundManager } from "@/components/shared/SoundManager";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { AVATAR_EMOJI_MAP, AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP } from "@/constants";
+import { AVATAR_FROM_COLOR_MAP, AVATAR_TO_COLOR_MAP, getAvatarImageUrl } from "@/constants";
 
 export default function MobileNav() {
-  const { currentView, setView, theme, toggleTheme, menuOpen, setMenuOpen } = useGameStore();
+  const currentView = useGameStore(s => s.currentView);
+  const setView = useGameStore(s => s.setView);
+  const theme = useGameStore(s => s.theme);
+  const toggleTheme = useGameStore(s => s.toggleTheme);
+  const menuOpen = useGameStore(s => s.menuOpen);
+  const setMenuOpen = useGameStore(s => s.setMenuOpen);
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const tabs = [
+  const tabs: ({ icon: React.ReactNode; label: string; view: AppView | "menu"; isMain?: boolean; isMenu?: boolean })[] = [
     { icon: <Home size={24} strokeWidth={2.5} />, label: "Home", view: "home" },
     { icon: <Users size={24} strokeWidth={2.5} />, label: "Groups", view: "group" },
     { icon: <PlusCircle size={32} strokeWidth={3} className="text-slate-400" />, label: "", view: "create-group", isMain: true },
@@ -22,7 +27,7 @@ export default function MobileNav() {
     { icon: <Menu size={24} strokeWidth={2.5} />, label: "Menu", view: "menu", isMenu: true },
   ];
 
-  const allLinks = [
+  const allLinks: { icon: React.ReactNode; label: string; view: AppView }[] = [
     { icon: <Home size={22} strokeWidth={2.5} />, label: "Home", view: "home" },
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Spin Wheel", view: "spin" },
     { icon: <Dices size={22} strokeWidth={2.5} />, label: "Roll Dice", view: "dice" },
@@ -52,7 +57,7 @@ export default function MobileNav() {
                 key={idx}
                 whileHover={{ scale: 1.1, y: -5 }}
                 whileTap={{ scale: 0.9, y: 0 }}
-                onClick={() => setView(tab.view)}
+                onClick={() => setView(tab.view as AppView)}
                 className="relative -top-6 flex flex-col items-center justify-center w-[72px] h-[72px] rounded-full bg-gradient-to-b from-payspin-blue to-payspin-blue-dark text-white shadow-[0_8px_0_#1e3a8a] border-4 border-white dark:border-slate-800 active:shadow-none active:translate-y-[8px] transition-all"
               >
                 {tab.icon}
@@ -67,7 +72,7 @@ export default function MobileNav() {
                 if (tab.isMenu) {
                   setMenuOpen(true);
                 } else {
-                  setView(tab.view);
+                  setView(tab.view as AppView);
                 }
               }}
               className="flex flex-col items-center justify-center flex-1 py-1"
@@ -148,20 +153,23 @@ export default function MobileNav() {
                   <div className="h-10 rounded-xl bg-white/10 animate-pulse" />
                 ) : status === "authenticated" ? (
                   (() => {
-                    const avatarStyleId = (session?.user as Record<string, unknown>)?.avatarStyle as string | undefined;
-                    const defaultId = "purple-blue";
-                    const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP[defaultId];
-                    const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP[defaultId];
-                    const emoji = AVATAR_EMOJI_MAP[avatarStyleId || ""] || AVATAR_EMOJI_MAP[defaultId];
+                    const avatarStyleId = session?.user?.avatarStyle;
+                    const fromColor = AVATAR_FROM_COLOR_MAP[avatarStyleId || ""] || AVATAR_FROM_COLOR_MAP["purple-blue"];
+                    const toColor = AVATAR_TO_COLOR_MAP[avatarStyleId || ""] || AVATAR_TO_COLOR_MAP["purple-blue"];
                     return (
                     <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/10">
                       <div className="flex items-center gap-2 min-w-0">
-                        {session?.user?.image ? (
+                        {avatarStyleId ? (
+                          <div className="w-8 h-8 rounded-full overflow-hidden"
+                            style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
+                            <img src={getAvatarImageUrl(avatarStyleId)} alt="" className="w-full h-full object-cover" />
+                          </div>
+                        ) : session?.user?.image ? (
                           <img src={session.user.image} alt="" className="w-8 h-8 rounded-full object-cover" />
                         ) : (
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center"
+                          <div className="w-8 h-8 rounded-full overflow-hidden"
                             style={{ background: `linear-gradient(135deg, ${fromColor}, ${toColor})` }}>
-                            <span className="text-xs leading-none">{emoji}</span>
+                            <img src={getAvatarImageUrl(avatarStyleId)} alt="" className="w-full h-full object-cover" />
                           </div>
                         )}
                         <span className="text-sm font-semibold truncate text-white">

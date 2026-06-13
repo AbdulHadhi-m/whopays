@@ -48,7 +48,7 @@ export default function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { setTheme } = useGameStore();
+  const setTheme = useGameStore(s => s.setTheme);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
