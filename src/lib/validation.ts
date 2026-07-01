@@ -30,8 +30,6 @@ const otp = z
   .length(6, "OTP must be a 6-digit code")
   .regex(/^\d{6}$/, "OTP must be a 6-digit code");
 
-const turnstileToken = z.string().min(1, "Security check required");
-
 // ── Schemas ──────────────────────────────────────────────────────────────
 
 export const registerSchema = z
@@ -40,7 +38,6 @@ export const registerSchema = z
     email,
     password,
     confirmPassword: z.string(),
-    turnstileToken,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -50,13 +47,11 @@ export const registerSchema = z
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, "Password is required"),
-  turnstileToken,
 });
 
 export const sendOtpSchema = z.object({
   email,
   purpose: z.enum(["verification", "reset"]).default("verification"),
-  turnstileToken,
 });
 
 export const verifyOtpSchema = z.object({
@@ -66,7 +61,6 @@ export const verifyOtpSchema = z.object({
 
 export const forgotPasswordSchema = z.object({
   email,
-  turnstileToken,
 });
 
 export const resetPasswordSchema = z

@@ -3,15 +3,12 @@
 import { useState, FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { Mail, Loader2, ArrowLeft, KeyRound } from "lucide-react"
-import Turnstile from "@/components/Turnstile"
-
 export default function ForgotPasswordPage() {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [sent, setSent] = useState(false)
-  const [turnstileToken, setTurnstileToken] = useState<string | undefined>(undefined)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -23,7 +20,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), turnstileToken }),
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error || "Failed"); return }
@@ -87,8 +84,6 @@ export default function ForgotPasswordPage() {
                   className="w-full pl-10 pr-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
               </div>
             </div>
-            <Turnstile onToken={setTurnstileToken} />
-
             <button type="submit" disabled={loading || !email}
               className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-700 text-white font-bold rounded-xl hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
               {loading ? <><Loader2 size={18} className="animate-spin" /> Sending...</> : "Send reset code"}

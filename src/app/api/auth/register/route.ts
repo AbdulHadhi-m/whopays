@@ -4,7 +4,6 @@ import bcrypt from "bcryptjs"
 import { registerSchema } from "@/lib/validation"
 import { sendOtpEmail } from "@/lib/send-email"
 import { checkRateLimit } from "@/lib/rate-limit"
-import { verifyTurnstileToken } from "@/lib/turnstile"
 import { generateOtp, hashOtp, getOtpExpiry } from "@/lib/otp"
 import { logAuditEvent, getRequestMetadata } from "@/lib/audit"
 
@@ -22,16 +21,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const { name, email, password, turnstileToken } = parsed.data
-
-    // 2. Turnstile verification
-    const validTurnstile = await verifyTurnstileToken(turnstileToken)
-    if (!validTurnstile) {
-      return NextResponse.json(
-        { error: "Security check failed. Please try again." },
-        { status: 400 }
-      )
-    }
+    const { name, email, password } = parsed.data
 
     const normalizedEmail = email.toLowerCase().trim()
 

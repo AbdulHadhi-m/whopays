@@ -4,6 +4,8 @@ import type { NextAuthConfig } from "next-auth"
 const authConfig = {
   providers: [],
   session: { strategy: "jwt" },
+  trustHost: true,
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "7ca815069d0e0ace7dfc5b792162d1fa64787205e95838e7e949a8593fb1c4c8",
   pages: {
     signIn: "/signin",
   },

@@ -3,7 +3,6 @@ import clientPromise from "@/lib/mongodb"
 import { sendOtpSchema } from "@/lib/validation"
 import { sendOtpEmail } from "@/lib/send-email"
 import { checkRateLimit } from "@/lib/rate-limit"
-import { verifyTurnstileToken } from "@/lib/turnstile"
 import { generateOtp, hashOtp, getOtpExpiry } from "@/lib/otp"
 
 export async function POST(request: Request) {
@@ -17,17 +16,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: firstError.message }, { status: 400 })
     }
 
-    const { email, purpose, turnstileToken } = parsed.data
+    const { email, purpose } = parsed.data
     const normalizedEmail = email.toLowerCase().trim()
-
-    // 2. Turnstile verification
-    const validTurnstile = await verifyTurnstileToken(turnstileToken)
-    if (!validTurnstile) {
-      return NextResponse.json(
-        { error: "Security check failed. Please try again." },
-        { status: 400 }
-      )
-    }
 
     // 3. Rate limiting
     const rateCheck = await checkRateLimit("send-otp", request, normalizedEmail)

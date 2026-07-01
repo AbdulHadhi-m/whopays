@@ -4,7 +4,6 @@ import { useState, FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { Mail, Lock, User, Loader2, Eye, EyeOff, UserPlus } from "lucide-react"
 import { signIn } from "next-auth/react"
-import Turnstile from "@/components/Turnstile"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -14,7 +13,6 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [turnstileToken, setTurnstileToken] = useState<string | undefined>(undefined)
 
   function setField(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -33,7 +31,6 @@ export default function RegisterPage() {
     if (!form.password) errors.password = "Password is required"
     else if (form.password.length < 8) errors.password = "Min 8 characters"
     if (form.password !== form.confirmPassword) errors.confirmPassword = "Passwords do not match"
-
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -44,7 +41,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, turnstileToken }),
+        body: JSON.stringify(form),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -122,7 +119,7 @@ export default function RegisterPage() {
               {fieldErrors.confirmPassword && <p className="text-red-500 text-xs mt-1">{fieldErrors.confirmPassword}</p>}
             </div>
 
-            <Turnstile onToken={setTurnstileToken} />
+
 
             <button type="submit" disabled={loading}
               className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-700 text-white font-bold rounded-xl hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">

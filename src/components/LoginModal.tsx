@@ -81,6 +81,8 @@ export default function LoginModal({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
+
+
           <button type="submit" disabled={loading}
             className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-700 text-white font-bold rounded-xl hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
             {loading ? <><Loader2 size={18} className="animate-spin" /> Signing in...</> : "Sign in"}
